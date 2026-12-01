@@ -21,7 +21,7 @@ export async function generateS21(person:Row,data:Row,years:number[],cutoff:stri
  for(let half=0;half<2;half++){
   const year=years[half]||years[0]+half,off=420.947*half,at=[`${year}-08`,cutoff.slice(0,7)].sort()[0];const role=valueAt(person,'role',at,data.histories),type=valueAt(person,'preaching',at,data.histories);
   const fullname=person.full_name,sz=Math.min(11,500/regular.widthOfTextAtSize(fullname,1));draw(fullname,67,49+off,sz);if(person.birth_date)draw(date(person.birth_date),134,63.6+off,10.5);if(person.baptized&&person.baptism_date)draw(date(person.baptism_date),124.5,78.1+off,10.5);
-  cross(person.gender==='MASCULINO'?388.8:490.2,60+off,5);cross(person.condition==='UNGIDO'?490.2:388.8,74.5+off,5);
+  cross(person.gender==='MASCULINO'?388.8:490.2,60+off,5);cross(valueAt(person,'condition',at,data.histories)==='UNGIDO'?490.2:388.8,74.5+off,5);
   if(role==='ANCIANO')cross(21.65,88.95+off,5);if(role==='SM')cross(85.2,88.95+off,5);if(['PR','PE','MIS'].includes(type))cross(({PR:205.92,PE:330.92,MIS:456.52} as Row)[type],88.95+off,5);
   center(year,18,139+off,101,156.3+off,11,bold);let total=0,hasHours=false;
   for(const [i,m] of serviceMonths(year).entries()){
