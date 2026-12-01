@@ -1,4 +1,10 @@
-import {type Row,valueAt} from './domain.ts';
+import {type Row,valueAt,HISTORY_CONCEPTS,lastClosedMonth,today,validateMonth} from './domain.ts';
+export function publisherAt(person:Row,histories:Row[],month=''):Row{return month?{...person,...Object.fromEntries(HISTORY_CONCEPTS.map(c=>[c.field,valueAt(person,c.id,month,histories)]))}:{...person};}
+export function publisherHistoryMonths(year:number,asOf=today()){return Array.from({length:12},(_,i)=>`${year}-${String(i+1).padStart(2,'0')}`).filter(m=>validateMonth(m)&&m<=lastClosedMonth(asOf));}
+export function publisherHistoryYears(data:Row,asOf=today()){
+ const latest=Number(lastClosedMonth(asOf).slice(0,4)),dates=[...(data.histories||[]).map((h:Row)=>h.start_month),...(data.reports||[]).map((r:Row)=>r.month),...(data.publishers||[]).map((p:Row)=>p.historical_since)].filter(validateMonth);
+ const first=Math.min(latest,...dates.map((m:string)=>Number(m.slice(0,4))));return Array.from({length:latest-first+1},(_,i)=>latest-i);
+}
 export type PublisherFilters={query?:string;group?:string;type?:string;status?:string;person?:string;month?:string;operationalOnly?:boolean};
 const searchable=(value:unknown)=>String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es');
 export function filterPublishers(people:Row[],histories:Row[],filters:PublisherFilters){
