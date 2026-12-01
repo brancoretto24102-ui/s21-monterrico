@@ -19,6 +19,8 @@ export function serviceMonths(year:number){return Array.from({length:12},(_,i)=>
 export function monthName(month:string){const[y,m]=month.split('-').map(Number);return new Date(Date.UTC(y,m-1,10)).toLocaleDateString('es-PE',{month:'long',year:'numeric',timeZone:'UTC'});}
 export function previousMonth(month:string){const[y,m]=month.split('-').map(Number);return `${m===1?y-1:y}-${String(m===1?12:m-1).padStart(2,'0')}`;}
 export function lastClosedMonth(asOf=today()){return previousMonth(asOf.slice(0,7));}
+export function reportingMonths(year:number,asOf=today()){return serviceMonths(year).filter(m=>validateMonth(m)&&m<=lastClosedMonth(asOf));}
+export function reportingMonth(year:number,selected='',asOf=today()){const months=reportingMonths(year,asOf);return months.includes(selected)?selected:months.at(-1)||'';}
 export function closedReportingCutoff(asOf=today()){const [y,m]=asOf.slice(0,7).split('-').map(Number);return new Date(Date.UTC(y,m-1,0)).toISOString().slice(0,10);}
 export function validateMonth(month:any){return typeof month==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(month);}
 export function parseJSON<T=any>(v:any,fallback:T):T{try{return typeof v==='string'?JSON.parse(v):v??fallback;}catch{return fallback;}}

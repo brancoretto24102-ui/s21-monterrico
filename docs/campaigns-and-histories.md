@@ -16,6 +16,12 @@ La corrección permite vaciar participación, horas, cursos y comentarios, o vac
 
 No se elimina el registro ni su auditoría. Se conservan sus valores anteriores y el motivo. Los encargados pueden solicitar la corrección y siguen sin modificar informes enviados.
 
+# Mes habilitado e histórico de publicadores
+
+La recepción solo admite meses anteriores al mes actual en Lima. Por ejemplo, durante diciembre se puede completar hasta noviembre; diciembre se habilita al empezar enero. La misma regla se valida en el servidor para borradores, envíos, correcciones, períodos e importación. Al entrar en Recepción se seleccionan el último mes habilitado y su año de servicio. Una selección obsoleta del mes actual se ajusta al último mes permitido; un año sin meses habilitados no permite registrar datos.
+
+Publicadores abre el histórico del último mes habilitado y permite filtrar por año calendario y mes. El grupo, la clasificación, la predicación, el estado y la condición se obtienen de sus vigencias de ese mes, tanto en la lista como en la ficha. Los filtros de grupo, tipo y estado usan esa misma fecha. Los datos personales se mantienen actuales y la evidencia histórica no confirmada se identifica para revisión. La opción Situación actual permite consultar el maestro vigente. Al editar desde una ficha histórica, el formulario conserva el mes consultado como vigencia del cambio.
+
 # Verificación
 
 Las pruebas usan datos sintéticos y cubren asignaciones desde la ficha, campañas fuera de rango, retorno mensual, cambio de año, nombramientos posteriores, historial por concepto, cierres con continuidad, sincronización e idempotencia, datos actuales e históricos, autorización de vacíos, versiones, períodos cerrados, auditoría y exclusión de actividad vacía de los resúmenes. La suite existente verifica también PDF/ZIP, importaciones, inactividad, invitados y conservación del acceso compartido.

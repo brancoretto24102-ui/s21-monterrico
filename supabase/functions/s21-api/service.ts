@@ -1,4 +1,4 @@
-import {type Row,DEFAULT_TYPES,PERMISSIONS,GUEST_PERMISSIONS,parseJSON,currentMonth,previousMonth,validateMonth,validateReport,valueAt,historyAt,typeVersion,HISTORY_CONCEPTS,inScope,can} from './domain.ts';
+import {type Row,DEFAULT_TYPES,PERMISSIONS,GUEST_PERMISSIONS,parseJSON,currentMonth,lastClosedMonth,previousMonth,validateMonth,validateReport,valueAt,historyAt,typeVersion,HISTORY_CONCEPTS,inScope,can} from './domain.ts';
 import type {Prepared,Database} from './database.ts';
 import {planTimeline} from './timeline.ts';
 export type Identity={userId:string,email:string,displayName:string,sessionCreatedAt?:string,authenticationMethod?:'password'|'oauth'};
@@ -156,7 +156,7 @@ async function saveEntity(a:Row,entity:string,input:Row){
  return{id};
 }
 async function saveReport(a:Row,b:Row){
- if(!validateMonth(b.month)||b.month>currentMonth())throw new ApiError('Selecciona un mes válido que no sea futuro.');
+ if(!validateMonth(b.month)||b.month>lastClosedMonth())throw new ApiError('Solo puedes registrar o corregir informes hasta el mes anterior al actual.');
  const p=await one('SELECT * FROM publishers WHERE id=?',[b.publisher_id]);if(!p)throw new ApiError('Publicador no encontrado.',404);
  const hs=await rows('SELECT * FROM histories WHERE publisher_id=?',[p.id]);const old=await one('SELECT * FROM reports WHERE publisher_id=? AND month=?',[p.id,b.month]);
  const group=old?.group_id||valueAt(p,'group',b.month,hs);requireScope(a,group);
@@ -200,7 +200,7 @@ async function mutation(a:Row,b:Row){
   await database().batch(await transition(a,p,change));await syncPublisher(p.id);return{};
  }
  if(b.action==='period'){
-  requirePermission(a,'periods.write');requirePermission(a,'groups.all');if(!validateMonth(b.month)||!['open','closed'].includes(b.state)||!String(b.reason||'').trim())throw new ApiError('Indica período, estado y motivo.');const old=await one('SELECT * FROM periods WHERE month=?',[b.month]);if(old&&old.version!==b.version)throw new ApiError('El período fue modificado.',409);await database().batch([statement('INSERT INTO periods(month,state,notes) VALUES(?,?,?) ON CONFLICT(month) DO UPDATE SET state=excluded.state,notes=excluded.notes,version=periods.version+1',[b.month,b.state,b.reason]),auditStatement(a,b.state==='closed'?'Cerrar período':'Reabrir período','periods',b.month,old,b,b.reason)]);return{};
+  requirePermission(a,'periods.write');requirePermission(a,'groups.all');if(!validateMonth(b.month)||b.month>lastClosedMonth()||!['open','closed'].includes(b.state)||!String(b.reason||'').trim())throw new ApiError('Indica período, estado y motivo.');const old=await one('SELECT * FROM periods WHERE month=?',[b.month]);if(old&&old.version!==b.version)throw new ApiError('El período fue modificado.',409);await database().batch([statement('INSERT INTO periods(month,state,notes) VALUES(?,?,?) ON CONFLICT(month) DO UPDATE SET state=excluded.state,notes=excluded.notes,version=periods.version+1',[b.month,b.state,b.reason]),auditStatement(a,b.state==='closed'?'Cerrar período':'Reabrir período','periods',b.month,old,b,b.reason)]);return{};
  }
  if(b.action==='correction'){
   requirePermission(a,'reports.write');const r=await one('SELECT * FROM reports WHERE id=?',[b.data.report_id]);if(!r)throw new ApiError('Informe no encontrado.');requireScope(a,r.group_id);if(!String(b.data.message||'').trim())throw new ApiError('Describe la corrección solicitada.');const d={id:uid(),publisher_id:r.publisher_id,report_id:r.id,month:r.month,field:b.data.field||'Informe',message:b.data.message,state:'pending',created_by:a.id,created_at:now()};await database().batch([statement(`INSERT INTO corrections(${Object.keys(d).join(',')}) VALUES(${Object.keys(d).map(()=>'?').join(',')})`,Object.values(d)),auditStatement(a,'Solicitar corrección','corrections',d.id,null,d)]);return{};
@@ -222,7 +222,7 @@ async function importChunk(a:Row,b:Row){
  if(b.action==='finish'){const summary={...parseJSON(job.summary,{}),state:'completed'};await database().batch([statement('UPDATE imports SET summary=? WHERE id=?',[json(summary),b.job]),auditStatement(a,'Finalizar importación','imports',b.job,null,summary)]);return{};}
  const fields=importFields[b.entity];if(!fields||!Array.isArray(b.rows)||b.rows.length>25)throw new ApiError('Lote de importación inválido.');
  const qs=[];for(const input of b.rows){const row={...input};if(b.entity==='publishers'){requireScope(a,row.group_id);if(!row.id||!row.code||!row.alias||!row.full_name)throw new ApiError('Publicador incompleto.');}
-  if(b.entity==='reports'){if(!validateMonth(row.month)||!['draft','submitted','corrected'].includes(row.state))throw new ApiError('Informe inválido.');requireScope(a,row.group_id);row.updated_by=a.id;row.updated_at=now();}
+  if(b.entity==='reports'){if(!validateMonth(row.month)||row.month>lastClosedMonth()||!['draft','submitted','corrected'].includes(row.state))throw new ApiError('Solo puedes importar informes hasta el mes anterior al actual.');requireScope(a,row.group_id);row.updated_by=a.id;row.updated_at=now();}
   if(b.entity==='histories'){if(!validateMonth(row.start_month)||row.end_month&&(!validateMonth(row.end_month)||row.end_month<row.start_month))throw new ApiError('Vigencia inválida.');row.created_by=a.id;}
   if(b.entity==='issues')row.state='pending';
   const updating=fields.filter(k=>k!=='id');qs.push(statement(`INSERT INTO ${b.entity}(${fields.join(',')}) VALUES(${fields.map(()=>'?').join(',')}) ON CONFLICT(${b.entity==='reports'?'publisher_id,month':b.entity==='publishers'?'code':'id'}) DO UPDATE SET ${updating.map(k=>`${k}=excluded.${k}`).join(',')}${b.entity==='issues'?'':',version='+b.entity+'.version+1'}`,fields.map(k=>row[k]??null)));
