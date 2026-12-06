@@ -87,10 +87,12 @@ const duplicates=base([person('duplicate','PR')],[
  report('duplicate','PR',200,20,{version:4,quality:'["duplicado_conflictivo"]'})
 ]);
 const deduplicated=computePreachingSummary(duplicates,filters);
-assert.equal(deduplicated.received,1);
-assert.equal(deduplicated.official.hours,25);
-assert.equal(deduplicated.official.courses,3);
-assert.equal(receivedSummaryReports([report('x','PR',1,1,{state:'draft'}),report('y','PR',1,1,{quality:'["duplicado_conflictivo"]'})]).length,0);
+assert.equal(deduplicated.received,0,'Una versión conflictiva posterior no puede mostrar valores de una versión anterior');
+assert.equal(deduplicated.official.hours,0);
+assert.equal(deduplicated.official.courses,0);
+const savedDraft=computePreachingSummary({...duplicates,reports:duplicates.reports.slice(0,-1)},filters);
+assert.equal(savedDraft.received,1);assert.equal(savedDraft.official.hours,100);assert.equal(savedDraft.drafts,1);assert(savedDraft.provisional);
+assert.equal(receivedSummaryReports([report('x','PR',1,1,{state:'draft'}),report('y','PR',1,1,{quality:'["duplicado_conflictivo"]'})]).length,1);
 
 const incomplete=base([person('zero','PR'),person('missing','PAC'),person('unknown','CUSTOM')],[
  report('zero','PR',0,0),report('missing','PAC',null,null),

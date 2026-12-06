@@ -1,4 +1,4 @@
-import {computeDashboard,parseJSON,typeVersion,valueAt} from './domain.ts';
+import {computeDashboard,registeredReports,typeVersion,valueAt} from './domain.ts';
 import type {Row} from './domain.ts';
 
 export const PREACHING_BREAKDOWN=[
@@ -18,23 +18,15 @@ function add(total:PreachingTotals,item:PreachingTotals){
 }
 function combine(items:PreachingTotals[]):PreachingTotals{return items.reduce(add,empty());}
 
-/** Every publisher/month contributes once. Drafts and unresolved conflicting duplicates do not count. */
-export function receivedSummaryReports(reports:Row[]){
- const unique=new Map<string,Row>();
- for(const report of reports){
-  if(report.state==='draft'||parseJSON<string[]>(report.quality,[]).includes('duplicado_conflictivo'))continue;
-  const key=report.publisher_id+'/'+report.month,old=unique.get(key);
-  if(!old||amount(report.version)>amount(old.version)||amount(report.version)===amount(old.version)&&String(report.updated_at||'')>String(old.updated_at||''))unique.set(key,report);
- }
- return [...unique.values()];
-}
+/** Same saved-report eligibility as every other dashboard total. */
+export function receivedSummaryReports(reports:Row[]){return registeredReports(reports);}
 export function computePreachingSummary(data:Row,filters:Row){
  const dashboard=computeDashboard(data,filters),latest=dashboard.months.at(-1)||'';
  const types=PREACHING_BREAKDOWN.map(type=>({...type,...empty()}));
  const unknown={id:'UNKNOWN',label:'Sin clasificación',tone:'slate',...empty()};
  const byId=new Map<string,PreachingTotals>(types.map(type=>[type.id,type]));
  const people:Row[]=data.publishers||[],histories:Row[]=data.histories||[],catalog:Row[]=data.types||[];
- const reports=receivedSummaryReports(dashboard.reportList);
+ const reports=dashboard.receivedReports;
  const reportIndex=new Map(reports.map(report=>[report.publisher_id+'/'+report.month,report]));
  const groups={publishers:empty(),auxiliary:empty(),regular:empty(),special:empty()};
  const classification=(person:Row|undefined,month:string,report?:Row)=>{
@@ -74,6 +66,7 @@ export function computePreachingSummary(data:Row,filters:Row){
   official:combine([groups.publishers,groups.auxiliary,groups.regular]),
   internal:groups.special,
   active:activeRoster.length,received:reports.length,
+  drafts:dashboard.drafts,confirmed:dashboard.confirmed,provisional:dashboard.provisional,
   latest,months:dashboard.months,cutoff:dashboard.cutoff,
   historyUnverified:dashboard.historyUnverified
  };
