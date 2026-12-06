@@ -41,7 +41,7 @@ async function trial(version,mobile,run) {
  await page.locator('input[autocomplete="current-password"]').fill('synthetic');
  const authenticated=performance.now();
  await page.getByRole('button',{name:'Ingresar',exact:true}).click();
- await page.getByText('Personas bajo seguimiento',{exact:true}).waitFor();
+ await page.getByText(version==='old'?'Personas bajo seguimiento':'Publicadores bajo seguimiento',{exact:true}).waitFor();
  const times=await page.evaluate(()=>window.qaTimes);
  const dashboardAfterLogin=times.firstUseful-times.submitted,firstUseful=times.firstUseful;
  await page.waitForFunction(()=>document.querySelectorAll('.recharts-wrapper').length===3);
@@ -62,7 +62,7 @@ async function trial(version,mobile,run) {
  await context.close();
 }
 for(const mobile of [false,true]){
- for(let run=0;run<8;run++){
+ for(let run=0;run<5;run++){
   for(const version of run%2?['new','old']:['old','new'])await trial(version,mobile,run);
  }
 }
@@ -85,8 +85,8 @@ for(const version of ['old','new']){
  const rows=stats.filter(r=>r.version===version&&r.path==='state').slice(1);
  api.push({version,runs:rows.length,medianMs:percentile(rows.map(r=>r.ms),.5),p95Ms:percentile(rows.map(r=>r.ms),.95),medianBytes:percentile(rows.map(r=>r.bytes),.5),medianQueries:percentile(rows.map(r=>r.queries),.5)});
 }
-const output={method:{browser:await browser.version(),desktopViewport:[1440,1000],mobileViewport:[390,844],mobileCpuRate:4,network:'loopback sin demora añadida',database:'PostgreSQL PGlite con datos ficticios, 133 publicadores y 3591 informes',auth:'respuesta de autenticación simulada',readiness:'MutationObserver del DOM, navegación después de cargar los tres gráficos',repetitions:7,warmup:1},summary,api,observations};
-await fs.writeFile(new URL('../../docs/evidence/performance.json',import.meta.url),JSON.stringify(output,null,2)+'\n');
+const output={method:{browser:await browser.version(),desktopViewport:[1440,1000],mobileViewport:[390,844],mobileCpuRate:4,network:'loopback sin demora añadida',database:'PostgreSQL PGlite con datos ficticios, 133 publicadores y 3591 informes',auth:'respuesta de autenticación simulada',readiness:'MutationObserver del DOM, navegación después de cargar los tres gráficos',repetitions:4,warmup:1},summary,api,observations};
+await fs.writeFile(new URL('../../docs/evidence/v21-performance.json',import.meta.url),JSON.stringify(output,null,2)+'\n');
 console.log(JSON.stringify({summary,api,errors:observations.flatMap(o=>o.errors)}));
 await browser.close();
 process.exit(0);

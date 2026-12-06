@@ -27,6 +27,7 @@ const service=createService(db,identity),old=createOld(db,identity);
 await service.defaults();
 await service.statement('INSERT INTO users(id,subject,email,name,profile_id,groups_json) VALUES(?,?,?,?,?,?)',[identity.userId,identity.userId,identity.email,identity.displayName,'admin','[]']).run();
 const month=lastClosedMonth(),year=serviceYear(month);
+await service.statement("INSERT INTO imports(id,filename,created_at,created_by,summary) VALUES('qa-load','synthetic','now','qa','{\"state\":\"loading\"}')").run();
 const names=['Carlos','Eva','Ana','Diego','Julia','Luis'];
 for(let n=1;n<=133;n++){
  const id='synthetic-'+n;
@@ -45,6 +46,7 @@ for(let n=1;n<=133;n++){
   ]).run();
  }
 }
+await service.statement("UPDATE imports SET summary='{\"state\":\"completed\"}' WHERE id='qa-load'").run();
 for(let n=0;n<140;n++){
  await service.statement('INSERT INTO audit(id,at,actor,action,entity,entity_id,before_json,after_json) VALUES(?,?,?,?,?,?,?,?)',[crypto.randomUUID(),new Date().toISOString(),identity.userId,'Synthetic','publishers','synthetic-1','{}',JSON.stringify({comment:'Synthetic history '.repeat(50)})]).run();
 }
@@ -76,7 +78,7 @@ for(const [port,version] of [[4173,'new'],[4174,'old']]){
     const a=await s.actor();const path=url.pathname.split('/').at(-1);
     if(path==='auth-status')value={must_change_password:false,can_change_password:true};
     else if(path==='template')value=assets;
-    else if(path==='state')value=version==='old'?await s.state(a):await service.readFeature(a,url.searchParams);
+    else if(path==='state')value=s.readFeature?await s.readFeature(a,url.searchParams):await s.state(a);
     else if(path==='mutate'||path==='import'){
      let text='';for await(const chunk of req)text+=chunk.toString();
      const body=JSON.parse(text);
@@ -101,3 +103,5 @@ for(const [port,version] of [[4173,'new'],[4174,'old']]){
  });
  server.listen(port,'127.0.0.1',()=>console.log('QA server '+version+' '+port));
 }
+
+export {service,pg,identity};
