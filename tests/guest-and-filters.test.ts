@@ -85,9 +85,9 @@ assert.equal(state.publishers.length,2);assert.equal(state.groups.length,6);
 assert.deepEqual(state.issues,[]);assert.deepEqual(state.corrections,[]);
 assert.deepEqual(state.audit,[]);assert.deepEqual(state.imports,[]);assert.deepEqual(state.profiles,[]);
 const stored=JSON.stringify(await admin.rows('SELECT * FROM publishers ORDER BY id'));
-const single:Row=await guest.mutation(actor,{action:'export',ids:['fixture-one'],years:[2041,2042],cutoff:'2041-10-31'});
+const single:Row=await guest.mutation(actor,{action:'export',ids:['fixture-one'],years:[2041,2042],cutoff:'2026-10-31'});
 assert(single.data.publishers.some((person:Row)=>person.id==='fixture-one'));
-const bulk:Row=await guest.mutation(actor,{action:'export',ids:['fixture-one','fixture-two'],years:[2041,2042],cutoff:'2041-10-31'});
+const bulk:Row=await guest.mutation(actor,{action:'export',ids:['fixture-one','fixture-two'],years:[2041,2042],cutoff:'2026-10-31'});
 assert.equal(bulk.data.publishers.length,2);
 const denied=[
  {action:'save',entity:'publisher',data:{...state.publishers[0],alias:'Forbidden'}},

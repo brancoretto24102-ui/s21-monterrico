@@ -26,7 +26,7 @@ await page.goto('http://127.0.0.1:4173/s21-monterrico/');
 await page.locator('input[autocomplete="username"]').fill('qa@example.test');
 await page.locator('input[autocomplete="current-password"]').fill('synthetic-only');
 await page.getByRole('button',{name:'Ingresar',exact:true}).click();
-await page.getByText('Personas bajo seguimiento',{exact:true}).waitFor();
+await page.getByText('Publicadores bajo seguimiento',{exact:true}).waitFor();
 await page.getByRole('button',{name:'Familias',exact:true}).click();
 await page.getByRole('heading',{name:'Gestión de familias',exact:true}).waitFor();
 await page.getByRole('button',{name:'Nueva familia',exact:true}).click();

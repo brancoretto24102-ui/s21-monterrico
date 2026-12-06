@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {PGlite} from '@electric-sql/pglite';
+import {computeDashboard,DEFAULT_TYPES,valueAt,registeredReports,type Row} from '../lib/domain.ts';
+import {receptionState,receptionCounts} from '../supabase/functions/s21-api/reception.ts';
+import {inactivityOverview} from '../supabase/functions/s21-api/inactivity.ts';
+import {exportYears} from '../supabase/functions/s21-api/export-years.ts';
+import {buildExportPlan,S21_FOLDERS} from '../lib/export-plan.ts';
+import {createService} from '../supabase/functions/s21-api/service.ts';
+import {createDatabase} from '../supabase/functions/s21-api/database.ts';
+
+process.on('uncaughtException',(e:any)=>{console.error('V2.1:',e.message,e.code||'',e.where||'',e.stack?.split('\n').slice(0,8).join('\n'));process.exit(1);});
+const pg=new PGlite();
+for(const name of fs.readdirSync('supabase/migrations').filter(n=>n.endsWith('.sql')).sort())await pg.exec(fs.readFileSync('supabase/migrations/'+name,'utf8'));
+const rows=async(sql:string,args:any[]=[])=>((await pg.query(sql,args)).rows as Row[]);
+const one=async(sql:string,args:any[]=[])=>((await rows(sql,args))[0]);
+const dates=(start:string,n:number)=>Array.from({length:n},(_,i)=>{const[y,m]=start.split('-').map(Number);return new Date(Date.UTC(y,m-1+i,1)).toISOString().slice(0,7);});
+const six=dates('2099-05',6);
+const add=async(id:string,status='ACTIVO',since='2099-01')=>pg.query("INSERT INTO s21.publishers(id,code,names,surnames,full_name,alias,gender,status,historical_since,group_id) VALUES($1,$1,'Prueba','Sintética',$1,$1,'MASCULINO',$2,$3,'G1')",[id,status,since]);
+const report=async(id:string,month:string,participation='NO',state='submitted',quality='[]')=>pg.query("INSERT INTO s21.reports(id,publisher_id,month,group_id,type_id,participation,state,quality,updated_by,updated_at) VALUES($1,$2,$3,'G1','PUB',$4,$5,$6,'fixture','2099-12-01')",[id+':'+month,id,month,participation,state,quality]);
+const hs=async(id:string)=>rows("SELECT * FROM s21.histories WHERE publisher_id=$1 AND kind='status' ORDER BY start_month",[id]);
+const person=async(id:string)=>one('SELECT * FROM s21.publishers WHERE id=$1',[id]);
+const apply=async(id:string,asOf='2099-12-01')=>Number((await one('SELECT s21.apply_automatic_inactivity($1::date,$2) AS n',[asOf,id])).n);
+const at=async(id:string,month:string)=>valueAt(await person(id),'status',month,await hs(id));
+const update=async(id:string,month:string,participation:string|null,state='corrected')=>pg.query('UPDATE s21.reports SET participation=$3,state=$4,version=version+1 WHERE publisher_id=$1 AND month=$2',[id,month,participation,state]);
+
+await add('cycles');for(const month of six)await report('cycles',month);
+assert.equal(await apply('cycles'),1);assert.equal(await at('cycles','2099-09'),'ACTIVO');assert.equal(await at('cycles','2099-10'),'INACTIVO');
+await report('cycles','2099-11','SI');assert.equal(await apply('cycles'),1);assert.equal(await at('cycles','2099-11'),'ACTIVO');
+await update('cycles','2099-11','NO');await apply('cycles');assert.equal(await at('cycles','2099-11'),'INACTIVO');assert.equal((await hs('cycles')).find(h=>h.value==='INACTIVO')?.start_month,'2099-10');
+await update('cycles','2099-08','SI');await apply('cycles');assert.equal((await person('cycles')).status,'ACTIVO');assert(!(await hs('cycles')).some(h=>h.value==='INACTIVO'),'Historical correction withdraws an unsupported inactivity');
+await update('cycles','2099-08','NO');await apply('cycles');
+await report('cycles','2099-12','SI');await apply('cycles','2100-01-01');assert.equal(await at('cycles','2099-12'),'ACTIVO');
+for(const month of dates('2100-01',6))await report('cycles',month);
+await apply('cycles','2100-07-01');assert.equal(await at('cycles','2100-06'),'INACTIVO');
+assert.equal((await hs('cycles')).filter(h=>h.value==='INACTIVO').length,2,'Both inactivity cycles remain distinct');
+await report('cycles','2100-07','SI');await report('cycles','2100-08','SI');await apply('cycles','2100-09-01');
+await update('cycles','2100-07','NO');await apply('cycles','2100-09-01');assert.equal(await at('cycles','2100-07'),'INACTIVO');assert.equal(await at('cycles','2100-08'),'ACTIVO','Later valid participation survives historical correction');
+await pg.query("DELETE FROM s21.reports WHERE publisher_id='cycles' AND month='2100-08'");await apply('cycles','2100-09-01');assert.equal((await person('cycles')).status,'INACTIVO','Deleting the reactivation removes its evidence, without creating NO');
+assert.equal((await one("SELECT count(*) AS n FROM s21.reports WHERE publisher_id='cycles' AND month='2100-08'")).n,0);
+await pg.query("DELETE FROM s21.reports WHERE publisher_id='cycles' AND month='2099-07'");await apply('cycles','2100-09-01');assert.equal(await at('cycles','2099-10'),'ACTIVO','Removing a qualifying NO invalidates the first streak');
+const before=await hs('cycles'),version=(await person('cycles')).version;
+assert.equal(await apply('cycles','2100-09-01'),0);assert.deepEqual(await hs('cycles'),before);assert.equal((await person('cycles')).version,version);
+
+for(const invalid of [{state:'draft',quality:'[]'},{state:'submitted',quality:'["duplicado_conflictivo"]'},{state:'submitted',quality:'broken'},{state:'submitted',quality:'null'}]){
+ const id='invalid-'+invalid.state+invalid.quality;await add(id);for(const m of six)await report(id,m,'NO',m===six[2]?invalid.state:'submitted',m===six[2]?invalid.quality:'[]');await apply(id);assert.equal((await person(id)).status,'ACTIVO');
+}
+await add('manual','INACTIVO');
+await pg.query("INSERT INTO s21.histories(id,publisher_id,kind,value,start_month,origin,created_by) VALUES('manual-anchor','manual','status','INACTIVO','2099-01','manual','authorized')");
+await report('manual','2099-11','SI','draft');await apply('manual');assert.equal((await person('manual')).status,'INACTIVO');
+await update('manual','2099-11','SI');await apply('manual');assert.equal((await person('manual')).status,'ACTIVO');
+await update('manual','2099-11',null,'draft');await apply('manual');assert.equal((await person('manual')).status,'INACTIVO');
+const anchor=await one("SELECT * FROM s21.histories WHERE id='manual-anchor'");assert.equal(anchor.end_month,null);assert.equal(anchor.origin,'manual');assert.equal(anchor.created_by,'authorized');
+for(const status of ['EXPULSADO','FALLECIDO','TRASLADADO','CAMBIADO']){await add(status,status);await report(status,'2099-11','SI');assert.equal(await apply(status),0);assert.equal((await person(status)).status,status);}
+await add('future-manual');for(const m of six)await report('future-manual',m);
+await pg.query("INSERT INTO s21.histories(id,publisher_id,kind,value,start_month,origin,created_by) VALUES('future-anchor','future-manual','status','ACTIVO','2099-11','manual','authorized')");
+await apply('future-manual');assert.equal(await at('future-manual','2099-10'),'INACTIVO');assert.equal(await at('future-manual','2099-11'),'ACTIVO');assert.equal((await one("SELECT * FROM s21.histories WHERE id='future-anchor'")).origin,'manual');assert((await one("SELECT count(*) AS n FROM s21.issues WHERE publisher_id='future-manual' AND kind='status_engine'")).n>=1);
+
+// Real-clock trigger path, transaction rollback and optimistic concurrency exercise the API.
+const real=(await rows("SELECT to_char(date_trunc('month',now() AT TIME ZONE 'America/Lima')-n*interval '1 month','YYYY-MM') AS month FROM generate_series(7,1,-1) n")).map(r=>r.month);
+await add('live','ACTIVO',real[0]);for(const m of real.slice(0,6))await report('live',m);assert.equal((await person('live')).status,'INACTIVO');
+await assert.rejects(()=>pg.transaction(async tx=>{await tx.query("INSERT INTO s21.reports(id,publisher_id,month,type_id,participation,state,quality,updated_by,updated_at) VALUES('rollback-live','live',$1,'PUB','SI','submitted','[]','fixture','now')",[real[6]]);throw new Error('rollback');}),/rollback/);
+assert.equal((await person('live')).status,'INACTIVO');assert(!(await one("SELECT id FROM s21.reports WHERE id='rollback-live'")));
+await report('live',real[6],'SI');assert.equal((await person('live')).status,'ACTIVO');
+await update('live',real[6],'NO');assert.equal((await person('live')).status,'INACTIVO');
+const identity={userId:'admin',email:'admin@example.test',displayName:'Synthetic Admin'};
+const db=createDatabase(async(sql,args)=>{const r=await pg.query(sql,args);return {rows:r.rows as Row[],count:r.affectedRows??r.rows.length};});
+const service=createService(db,identity);await service.defaults();
+await service.statement('INSERT INTO users(id,subject,email,name,profile_id) VALUES(?,?,?,?,?)',['admin','admin',identity.email,'Synthetic','admin']).run();
+const a=await service.actor(),oldReport=await one('SELECT * FROM s21.reports WHERE publisher_id=$1 AND month=$2',['live',real[6]]);
+const run=(b:Row)=>pg.transaction(async tx=>{const s=createService(createDatabase(async(sql,args)=>{const r=await tx.query(sql,args);return {rows:r.rows as Row[],count:r.affectedRows??r.rows.length};}),identity);return s.mutation(a,b);});
+const outcomes=await Promise.allSettled([run({action:'report',data:{...oldReport,participation:'SI',reason:'Concurrent A'}}),run({action:'report',data:{...oldReport,participation:'NO',reason:'Concurrent B'}})]);
+assert.equal(outcomes.filter(r=>r.status==='fulfilled').length,1);assert.equal(outcomes.filter(r=>r.status==='rejected').length,1);
+const stored=await one('SELECT * FROM s21.reports WHERE id=$1',[oldReport.id]);assert.equal((await person('live')).status,stored.participation==='SI'?'ACTIVO':'INACTIVO');
+const snapshot=await one('SELECT count(*) AS n FROM s21.audit');
+const proposals:any=await service.readFeature(a,new URLSearchParams({view:'status-reconciliation'}));assert.equal(proposals.read_only,true);assert.deepEqual(await one('SELECT count(*) AS n FROM s21.audit'),snapshot);
+await assert.rejects(()=>service.mutation({...a,permissions:['pdf.single','groups.all']},{action:'export',ids:['EXPULSADO'],years:[2026,2027],cutoff:'2026-10-31',mode:'organized'}),/ámbito|perfil/);
+await assert.rejects(()=>service.readFeature({...a,permissions:['dashboard']},new URLSearchParams({view:'status-reconciliation'})),/no permite/);
+
+const p={id:'person',code:'TEST',alias:'Sintético',status:'ACTIVO',group_id:'G1',preaching_type_id:'PR',historical_since:'2023-01'};
+const rp=(extra:Row={})=>({publisher_id:p.id,month:'2026-11',participation:'SI',state:'submitted',quality:'[]',type_id:'PR',counts_hours:1,hours:10,courses:2,group_id:'G1',...extra});
+assert.equal(receptionState(p,'2026-11',[]),'pending');assert.equal(receptionState(p,'2026-11',[],rp({state:'draft'})),'draft');assert.equal(receptionState(p,'2026-11',[],rp()),'sent');assert.equal(receptionState(p,'2026-11',[],rp({participation:'NO'})),'sent');assert.equal(receptionState(p,'2026-11',[],rp({quality:'["duplicado_conflictivo"]'})),'pending');assert.equal(receptionState({...p,status:'INACTIVO'},'2026-11',[],rp()),'inactive');
+assert.deepEqual(receptionCounts([p],'2026-11',[],[rp()]),{inactive:0,pending:0,draft:0,sent:1});
+const history=[{publisher_id:p.id,kind:'status',value:'ACTIVO',start_month:'2023-01',end_month:'2026-10'},{publisher_id:p.id,kind:'status',value:'EXPULSADO',start_month:'2026-11'}];
+const data={publishers:[p],histories:history,reports:[rp({month:'2026-10'}),rp({hours:999,courses:999})],types:DEFAULT_TYPES,groups:[{id:'G1',name:'Grupo 1'}],catalogs:[],families:[]};
+const d=computeDashboard(data,{year:2027,asOf:'2026-12-06'});assert.equal(d.total,0);assert.equal(d.hours,10);assert.equal(d.courses,2);assert.equal(d.received,1);assert.equal(d.expected,2);assert.equal(d.goals[0].target,100);assert.equal(d.trend.at(-1)?.reports,0);
+const inactiveData={...data,histories:[],publishers:[{...p,status:'INACTIVO'}],reports:[]};assert.equal(computeDashboard(inactiveData,{year:2027,asOf:'2026-12-06'}).pending,0);
+const exportData={...inactiveData,reports:[rp({month:'2023-06'}),rp({participation:'NO'}),rp({month:'2026-10',state:'draft'})]};
+let context=exportYears(inactiveData.publishers[0],exportData,'2026-11-30',[2026,2027],'2026-12');assert.deepEqual(context.years,[2023,2027]);assert.equal(context.last_participation,'2023-06');
+assert.equal(exportYears(inactiveData.publishers[0],{...exportData,reports:[rp({month:'2023-06'}),rp({month:'2025-03',participation:'NO'})]},'2026-11-30',[],'2026-12').last_participation,'2023-06');
+context=exportYears(inactiveData.publishers[0],{...exportData,reports:[rp() ]},'2026-11-30',[],'2026-12');assert.deepEqual(context.years,[2026,2027]);
+context=exportYears(inactiveData.publishers[0],{...exportData,reports:[]},'2026-08-31',[],'2026-09');assert.deepEqual(context.years,[2026,2027],'September reference advances even when August is the last enabled report');assert(context.warnings.length);
+assert.deepEqual(exportYears(inactiveData.publishers[0],{...exportData,reports:[]},'2026-08-31',[],'2026-09',{historical:true}).years,[2025,2026]);
+assert.deepEqual(exportYears(inactiveData.publishers[0],{...exportData,reports:[]},'2026-11-30',[2022,2027],'2026-12',{manualMissing:true}).years,[2022,2027]);
+context=exportYears({...p,status:'EXPULSADO'},data,'2026-11-30',[],'2026-12');assert.equal(context.last_participation,'2026-10','Reports during expulsion cannot be last participation');
+assert.equal(S21_FOLDERS.length,9);assert.equal(buildExportPlan({...data,publishers:[{...p,status:'EXPULSADO'}]},[p.id],'2026-11-30','organized')[0].folder,'Expulsados');
+assert.equal(registeredReports([rp({version:1}),rp({version:2,quality:'null'})],false).length,0);
+const risk=inactivityOverview({...data,histories:[],reports:dates('2026-07',5).map(month=>rp({month,participation:'NO'}))},'2026-11')[0];assert.equal(risk.consecutive,5);assert.equal(risk.tone,'pending');assert(risk.pending.length>0);
+const security=await rows("SELECT p.proname,p.prosecdef,EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE') AS public_execute FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='s21' AND p.proname IN ('status_plan','reconcile_status','participation_confirmed','queue_status_evaluation','queue_status_after_history')");
+assert.equal(security.length,5);assert(security.every(f=>!f.prosecdef&&!f.public_execute));
+await pg.exec('CREATE ROLE v21_visitor NOLOGIN; SET ROLE v21_visitor;');await assert.rejects(()=>pg.query("SELECT s21.status_plan('live')"),(e:any)=>e.code==='42501');await pg.exec('RESET ROLE;');
+const reportsBefore=await rows('SELECT * FROM s21.reports ORDER BY id'),historyBefore=await rows('SELECT * FROM s21.histories ORDER BY id');
+await pg.exec(fs.readFileSync('supabase/rollback/s21_v21_rollback.sql','utf8'));
+assert.deepEqual(await rows('SELECT * FROM s21.reports ORDER BY id'),reportsBefore);assert.deepEqual(await rows('SELECT * FROM s21.histories ORDER BY id'),historyBefore);
+assert.equal((await one("SELECT count(*) AS n FROM pg_trigger WHERE tgname='histories_queue_status'")).n,0);
+await pg.close();
+console.log('PASS V2.1: bidirectional cycles, historical corrections, removed evidence, manual anchors, protected states, immediate triggers, rollback, concurrent versions, private proposals, semaphore, dashboard, prevention and individual export years.');

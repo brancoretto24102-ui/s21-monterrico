@@ -56,7 +56,7 @@ El asesor de Supabase informa de RLS sin políticas para las tablas privadas: co
 
 Al entrar a Registros S-21 se debe elegir explícitamente Año 1 y Año 2 de servicio. Se muestran como rangos: 2025-2026 significa septiembre de 2025 a agosto de 2026, y 2026-2027 significa septiembre de 2026 a agosto de 2027. El primer registro va arriba y el segundo abajo, en A4. Se conserva el nombre completo dentro del formulario y APODO.pdf como archivo; los apodos repetidos en una carpeta llevan el código.
 
-El preset de envío crea, en orden, Grupo 1, Grupo 2, Grupo 3, Grupo 4, Grupo 5, Grupo 6, Grupo Precursores regulares, especiales y misioneros, e Inactivos. Cada publicador aparece una vez. Los inactivos tienen prioridad sobre el tipo de predicación y la organización utiliza las vigencias al corte.
+El preset de envío crea, en orden, Grupo 1, Grupo 2, Grupo 3, Grupo 4, Grupo 5, Grupo 6, Grupo Precursores regulares, especiales y misioneros, Inactivos y Expulsados. Cada publicador aparece una vez. Los inactivos tienen prioridad sobre el tipo de predicación y la organización utiliza las vigencias al corte.
 
 ## Dashboard y aplicación móvil
 
@@ -85,3 +85,7 @@ El retorno utiliza PKCE con un cliente temporal separado de la sesión del aplic
 El servidor verifica la sesión con Auth y consulta su session_id. Solo el método oauth del AMR de ese JWT verificado permite el ingreso externo sin exigir una contraseña local; user_metadata y los nombres de proveedor enviados por el cliente no conceden permisos. La autorización sigue dependiendo del usuario activo, el vínculo de identidad, el perfil y los grupos privados. El cambio obligatorio de una contraseña inicial existente se conserva para futuros ingresos con esa contraseña. Los restablecimientos siguen invalidando las sesiones anteriores en S-21 mediante password_not_before.
 
 Si el usuario se guardó pero falló la creación de Auth, la respuesta distingue ambos resultados, la fila muestra Acceso incompleto y la auditoría conserva un diagnóstico sin contraseñas. Preparar Google / Microsoft puede reintentar sin la clave inicial incompatible y conserva las contraseñas de cuentas compartidas existentes. No requiere migración de base de datos ni activar el registro público.
+
+## Novedades V2.1
+
+Semáforo operativo, estados bidireccionales y exportación histórica individual. [Documentación técnica](docs/s21-v21.md), [manual breve](docs/s21-v21-manual.md), [matriz de pruebas](docs/s21-v21-pruebas.md) y [rendimiento](docs/s21-v21-rendimiento.md). La reconciliación histórica se prepara sin escribir y requiere autorización separada para aplicarse.

@@ -1,0 +1,23 @@
+{
+  "browser": "158.0.8127.0",
+  "checks": [
+    "Dashboard preaching type filter",
+    "Four receipt states",
+    "Inactive priority",
+    "Expelled excluded from reception and dashboard",
+    "Counter totals and filters",
+    "Unsaved versus saved draft",
+    "Immediate manual-inactive reactivation",
+    "Correction reverses reactivation",
+    "Five-month preventive risk",
+    "Read-only reconciliation UI",
+    "Individual historical service years",
+    "Nine ZIP folders",
+    "PDF text years match preview",
+    "A4 layout",
+    "LEEME individual evidence",
+    "Mobile overflow"
+  ],
+  "pdfs": 3,
+  "errors": []
+}
