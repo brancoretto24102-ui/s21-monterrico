@@ -4,8 +4,8 @@ import {Check,ChevronDown} from 'lucide-react';
 import {filterSearchOptions} from '../lib/search-options';
 import type {SearchOption} from '../lib/search-options';
 
-type Props={value:string;options:SearchOption[];onChange:(value:string)=>void};
-export function PublisherSearch({value,options,onChange}:Props){
+type Props={label?:string;value:string;options:SearchOption[];onChange:(value:string)=>void};
+export function PublisherSearch({label="Publicador",value,options,onChange}:Props){
  const id=useId(),listId=id+'-list',root=useRef<HTMLDivElement>(null),input=useRef<HTMLInputElement>(null);
  const [open,setOpen]=useState(false),[query,setQuery]=useState<string|null>(null),[highlight,setHighlight]=useState<string|null>(null);
  const selected=options.find(option=>option.value===value);
@@ -37,7 +37,7 @@ export function PublisherSearch({value,options,onChange}:Props){
   }
  }
  return <div ref={root} className="field publisher-filter" onBlur={event=>{if(!root.current?.contains(event.relatedTarget as Node|null))close();}}>
-  <label htmlFor={id}>Publicador</label>
+  <label htmlFor={id}>{label}</label>
   <div className="publisher-combobox">
    <input ref={input} id={id} type="text" role="combobox" autoComplete="off" spellCheck={false}
     aria-autocomplete="list" aria-haspopup="listbox" aria-expanded={showList}

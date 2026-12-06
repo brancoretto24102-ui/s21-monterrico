@@ -55,7 +55,7 @@ assert((await rs.state(await rs.actor())).reports.every(r=>r.comment===''));
 await assert.rejects(()=>db.batch([db.prepare('UPDATE publishers SET alias=?,version=version+1 WHERE id=? AND version=?').bind('Invalida','P1',999)]),/Otro usuario/);
 assert.equal(postgresQuery("SELECT '?' FROM publishers WHERE id=?"),"SELECT '?' FROM s21.publishers WHERE id=$1");
 const access=await pg.query<{relrowsecurity:boolean}>("SELECT relrowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='s21' AND c.relkind='r'");
-assert.equal(access.rows.length,16);assert(access.rows.every(t=>t.relrowsecurity));
+assert.equal(access.rows.length,21);assert(access.rows.every(t=>t.relrowsecurity));
 const logs=await service.rows('SELECT * FROM audit');assert(logs.some(l=>l.action==='Corregir informe'));assert(logs.every(l=>l.at&&l.actor));
 await pg.close();
 console.log('Servidor PostgreSQL: permisos, ámbito de grupos, cierres, vigencias, campañas, correcciones, auditoría y versiones verificados.');

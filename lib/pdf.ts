@@ -1,6 +1,6 @@
 import {apiRequest} from '../src/api';
 import {Row,MONTHS,serviceMonths,valueAt,parseJSON} from './domain';
-import {buildExportPlan,S21_FOLDERS,serviceYearRange,validateExportYears,safeFileName as safe} from './export-plan';
+import {buildExportPlan,S21_FOLDERS,serviceYearRange,validateExportYears} from './export-plan';
 export {folderFor} from './export-plan';
 type Assets={template:Uint8Array,regular:Uint8Array,bold:Uint8Array};
 async function loadAssets():Promise<Assets>{
@@ -38,14 +38,25 @@ export async function generateS21(person:Row,data:Row,years:number[],cutoff:stri
  doc.setTitle(`S-21 · ${person.alias} · ${years.map(serviceYearRange).join(' y ')}`);doc.setSubject(`Informes hasta ${cutoff}.`);return{bytes:await doc.save(),annexes:annexes.length};
 }
 export function saveDownload(blob:Blob,name:string){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
-export async function exportPdfs(data:Row,ids:string[],years:number[],cutoff:string,mode:string,onProgress:(n:number,total:number)=>void){
+export async function exportPdfs(data:Row,ids:string[],years:number[],cutoff:string,mode:string,onProgress:(n:number,total:number)=>void,numbered=false){
  const error=validateExportYears(years);if(error)throw Error(error);
- const plan=buildExportPlan(data,ids,cutoff,mode),people=plan.map((r:Row)=>r.person);if(!people.length)throw Error('Selecciona al menos un publicador.');
+ const plan=buildExportPlan(data,ids,cutoff,mode,numbered),people=plan.map((r:Row)=>r.person);if(!people.length)throw Error('Selecciona al menos un publicador.');
  const assets=await loadAssets();
- if(people.length===1){const pdf=await generateS21(people[0],data,years,cutoff,assets);onProgress(1,1);return {blob:new Blob([pdf.bytes as BlobPart],{type:'application/pdf'}),filename:`${safe(people[0].alias)}.pdf`};}
+ if(people.length===1){const pdf=await generateS21(people[0],data,years,cutoff,assets);onProgress(1,1);return {blob:new Blob([pdf.bytes as BlobPart],{type:'application/pdf'}),filename:plan[0].filename};}
+ const reports=new Map<string,Row[]>(),histories=new Map<string,Row[]>();
+ for(const report of data.reports){
+  const list=reports.get(report.publisher_id)??[];
+  list.push(report);
+  reports.set(report.publisher_id,list);
+ }
+ for(const history of data.histories){
+  const list=histories.get(history.publisher_id)??[];
+  list.push(history);
+  histories.set(history.publisher_id,list);
+ }
  const JSZip=(await import('jszip')).default,zip=new JSZip(),counts:Row=Object.fromEntries((mode==='organized'?S21_FOLDERS:[]).map(f=>[f,0])),annexNames:string[]=[];
  if(mode==='organized')for(const folder of S21_FOLDERS)zip.folder(folder);
- for(const [i,r] of plan.entries()){const pdf=await generateS21(r.person,data,years,cutoff,assets);zip.file(r.path,pdf.bytes);counts[r.folder||'Raíz']=(counts[r.folder||'Raíz']||0)+1;if(pdf.annexes)annexNames.push(r.path);onProgress(i+1,people.length);await new Promise(r=>setTimeout(r,0));}
- const lines=['REGISTROS S-21 MONTERRICO',mode==='organized'?'Formato de envío al superintendente':'Exportación de registros',`Generación: ${new Date().toLocaleString('es-PE',{timeZone:'America/Lima'})}`,`Año 1 de servicio: ${serviceYearRange(years[0])}`,`Año 2 de servicio: ${serviceYearRange(years[1])}`,`Fecha de corte: ${cutoff.split('-').reverse().join('/')}`,`Último mes disponible: ${data.reports.map((r:Row)=>r.month).sort().at(-1)||'Sin informes'}`,`PDF: ${people.length}`,`Documentos con anexos: ${annexNames.length}`,'',...Object.entries(counts).map(([k,v])=>`${k}: ${v}`),'','Los meses sin informe confirmado permanecen vacíos. Cero y vacío se conservan por separado.','Los totales suman horas numéricas contabilizables. Los créditos mencionados en notas no se suman nuevamente.','Los encabezados históricos sin evidencia de vigencia utilizan el maestro disponible y requieren revisión.','Las agrupaciones antiguas importadas del Excel pueden reflejar el grupo actual.','','Datos personales faltantes:',...people.filter((p:Row)=>!p.birth_date||(p.baptized&&!p.baptism_date)).map((p:Row)=>`${p.alias}: ${[!p.birth_date?'nacimiento':'',p.baptized&&!p.baptism_date?'bautismo':''].filter(Boolean).join(', ')} en blanco.`),'','Documentos con anexos:',...annexNames,'','Observaciones pendientes:',...data.issues.filter((x:Row)=>x.state==='pending'&&ids.includes(x.publisher_id)).map((x:Row)=>`${people.find((p:Row)=>p.id===x.publisher_id)?.alias||''} · ${x.month||'Maestro'} · ${x.message}`)];zip.file('LEEME.txt','\ufeff'+lines.join('\n'));return{blob:await zip.generateAsync({type:'blob',compression:'DEFLATE'}),filename:`S21_${years.map(serviceYearRange).join('_')}_${mode==='organized'?'superintendente':'registros'}.zip`};
+ for(const [i,r] of plan.entries()){const pdf=await generateS21(r.person,{...data,reports:reports.get(r.person.id)??[],histories:histories.get(r.person.id)??[]},years,cutoff,assets);zip.file(r.path,pdf.bytes);counts[r.folder||'Raíz']=(counts[r.folder||'Raíz']||0)+1;if(pdf.annexes)annexNames.push(r.path);onProgress(i+1,people.length);await new Promise(r=>setTimeout(r,0));}
+ const lines=['REGISTROS S-21 MONTERRICO',mode==='organized'?'Formato de envío al superintendente':'Exportación de registros',`Generación: ${new Date().toLocaleString('es-PE',{timeZone:'America/Lima'})}`,`Año 1 de servicio: ${serviceYearRange(years[0])}`,`Año 2 de servicio: ${serviceYearRange(years[1])}`,`Fecha de corte: ${cutoff.split('-').reverse().join('/')}`,`Último mes disponible: ${data.reports.map((r:Row)=>r.month).sort().at(-1)||'Sin informes'}`,`PDF: ${people.length}`,`Documentos con anexos: ${annexNames.length}`,'',...Object.entries(counts).map(([k,v])=>`${k}: ${v}`),'','Orden de los documentos:',...plan.map(r=>r.path),'','Los meses sin informe confirmado permanecen vacíos. Cero y vacío se conservan por separado.','Los totales suman horas numéricas contabilizables. Los créditos mencionados en notas no se suman nuevamente.','Los encabezados históricos sin evidencia de vigencia utilizan el maestro disponible y requieren revisión.','Las agrupaciones antiguas importadas del Excel pueden reflejar el grupo actual.','','Datos personales faltantes:',...people.filter((p:Row)=>!p.birth_date||(p.baptized&&!p.baptism_date)).map((p:Row)=>`${p.alias}: ${[!p.birth_date?'nacimiento':'',p.baptized&&!p.baptism_date?'bautismo':''].filter(Boolean).join(', ')} en blanco.`),'','Documentos con anexos:',...annexNames,'','Observaciones pendientes:',...data.issues.filter((x:Row)=>x.state==='pending'&&ids.includes(x.publisher_id)).map((x:Row)=>`${people.find((p:Row)=>p.id===x.publisher_id)?.alias||''} · ${x.month||'Maestro'} · ${x.message}`)];zip.file('LEEME.txt','\ufeff'+lines.join('\n'));return{blob:await zip.generateAsync({type:'blob',compression:'DEFLATE'}),filename:`S21_${years.map(serviceYearRange).join('_')}_${mode==='organized'?'superintendente':'registros'}.zip`};
 }
 
