@@ -59,10 +59,14 @@ export function computeDashboard(data:Row,f:Row){
   return values.get(key);
  };
  const peopleIndex=new Map(selected.map(p=>[p.id,p]));
- const reportList:Row[]=(data.reports||[]).filter((r:Row)=>months.includes(r.month)&&personIds.has(r.publisher_id)&&(!f.group||r.group_id===f.group)&&['ACTIVO','INACTIVO'].includes(at(peopleIndex.get(r.publisher_id)!,'status',r.month)));
+ const monthlyReports=new Map<string,Row>();
+ for(const report of data.reports||[]){const key=report.publisher_id+'/'+report.month,old=monthlyReports.get(key);if(!old||Number(report.version||0)>Number(old.version||0)||Number(report.version||0)===Number(old.version||0)&&String(report.updated_at||'')>String(old.updated_at||''))monthlyReports.set(key,report);}
+ const typeAt=(p:Row,month:string)=>monthlyReports.get(p.id+'/'+month)?.type_id||at(p,'preaching',month);
+ const typeMatches=(p:Row,month:string)=>!f.preachingType||typeAt(p,month)===f.preachingType;
+ const reportList:Row[]=[...monthlyReports.values()].filter((r:Row)=>months.includes(r.month)&&personIds.has(r.publisher_id)&&(!f.group||r.group_id===f.group)&&['ACTIVO','INACTIVO'].includes(at(peopleIndex.get(r.publisher_id)!,'status',r.month))&&typeMatches(peopleIndex.get(r.publisher_id)!,r.month));
  const latest=months.at(-1)||serviceMonths(Number(f.year))[0];
- const roster=selected.filter(p=>(!f.group||at(p,'group',latest)===f.group)&&['ACTIVO','INACTIVO'].includes(at(p,'status',latest)));
- let expected=0;for(const m of months)for(const p of selected)if((!f.group||at(p,'group',m)===f.group)&&at(p,'status',m)==='ACTIVO')expected++;
+ const roster=selected.filter(p=>(!f.group||at(p,'group',latest)===f.group)&&['ACTIVO','INACTIVO'].includes(at(p,'status',latest))&&typeMatches(p,latest));
+ let expected=0;for(const m of months)for(const p of selected)if((!f.group||at(p,'group',m)===f.group)&&at(p,'status',m)==='ACTIVO'&&typeMatches(p,m))expected++;
  const received=registeredReports(reportList),drafts=received.filter(r=>r.state==='draft').length;
  const activeReceived=received.filter(r=>at(peopleIndex.get(r.publisher_id)!,'status',r.month)==='ACTIVO').length;
  const yes=received.filter(r=>r.participation==='SI'),no=received.filter(r=>r.participation==='NO');
@@ -71,7 +75,7 @@ export function computeDashboard(data:Row,f:Row){
  const reportsByPerson=new Map<string,Row[]>(),receivedByPerson=new Map<string,Row[]>(),reportIndex=new Map<string,Row>(),typeIndex=new Map(types.map(t=>[t.id,t]));
  for(const report of reportList){const list=reportsByPerson.get(report.publisher_id)||[];list.push(report);reportsByPerson.set(report.publisher_id,list);const key=report.publisher_id+'/'+report.month;if(!reportIndex.has(key))reportIndex.set(key,report);}
  for(const report of received){if(!report.counts_hours)continue;const list=receivedByPerson.get(report.publisher_id)||[];list.push(report);receivedByPerson.set(report.publisher_id,list);}
- const goals=selected.map(p=>{const rs=receivedByPerson.get(p.id)||[];let target=0,unknown=false,eligible=0;for(const m of months){if(f.group&&at(p,'group',m)!==f.group||!['ACTIVO','INACTIVO'].includes(at(p,'status',m)))continue;const r=reportIndex.get(p.id+'/'+m),t=typeIndex.get(r?.type_id||at(p,'preaching',m));if(!t?.counts_hours)continue;eligible++;const g=goalFor(t,m,r);if(g==null)unknown=true;else target+=g;}return{publisher:p,hours:rs.reduce((s,r)=>s+(r.participation==='SI'?Number(r.hours||0):0),0),target:unknown?null:target,eligible,missing:Math.max(0,eligible-rs.length),comments:(reportsByPerson.get(p.id)||[]).filter(r=>r.comment),type:typeIndex.get(at(p,'preaching',latest))};}).filter(g=>g.eligible>0);
+ const goals=selected.map(p=>{const rs=receivedByPerson.get(p.id)||[];let target=0,unknown=false,eligible=0;for(const m of months){if(f.group&&at(p,'group',m)!==f.group||!['ACTIVO','INACTIVO'].includes(at(p,'status',m))||!typeMatches(p,m))continue;const r=reportIndex.get(p.id+'/'+m),t=typeIndex.get(r?.type_id||at(p,'preaching',m));if(!t?.counts_hours)continue;eligible++;const g=goalFor(t,m,r);if(g==null)unknown=true;else target+=g;}return{publisher:p,hours:rs.reduce((s,r)=>s+(r.participation==='SI'?Number(r.hours||0):0),0),target:unknown?null:target,eligible,missing:Math.max(0,eligible-rs.length),comments:(reportsByPerson.get(p.id)||[]).filter(r=>r.comment),type:typeIndex.get(f.preachingType||typeAt(p,latest))};}).filter(g=>g.eligible>0);
  return{roster,total:roster.length,active:roster.filter(p=>at(p,'status',latest)==='ACTIVO').length,inactive:roster.filter(p=>at(p,'status',latest)==='INACTIVO').length,expelled:roster.filter(p=>at(p,'status',latest)==='EXPULSADO').length,received:received.length,drafts,confirmed:received.length-drafts,provisional:drafts>0,receivedReports:received,pending:Math.max(0,expected-activeReceived),expected,activeReceived,inactiveReceived:received.length-activeReceived,yes:yes.length,no:no.length,uniqueParticipants:new Set(yes.map(r=>r.publisher_id)).size,hours,courses,participation:yes.length+no.length?yes.length/(yes.length+no.length)*100:0,coverage:expected?activeReceived/expected*100:0,trend,goals,reportList,months,cutoff,closedThrough:lastClosedMonth(f.asOf),historyUnverified:roster.some(p=>p.historical_since>latest)};
 }
 

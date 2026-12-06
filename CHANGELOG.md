@@ -3,7 +3,7 @@
 ## 2.1.0
 
 - Semáforo central de recepción, contadores, filtros y cambios sin guardar separados del borrador persistido.
-- Dashboard operativo sin expulsados por mes y pendientes exclusivos de activos.
+- Dashboard operativo sin expulsados por mes y pendientes exclusivos de activos. Filtro de tipo de predicación combinado con mes, año, grupo y persona, aplicado también a gráficos y metas.
 - Motor cronológico de inactivación, reactivación y corrección de estados derivados de informes, con checkpoints, auditoría y protección manual.
 - Seguimiento preventivo de inactividad y propuesta histórica de solo lectura.
 - Nueve carpetas S-21, años individuales, corte histórico, selección autorizada sin historial y LEEME detallado.

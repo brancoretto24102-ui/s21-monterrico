@@ -1,6 +1,7 @@
 {
   "browser": "158.0.8127.0",
   "checks": [
+    "Dashboard preaching type filter",
     "Four receipt states",
     "Inactive priority",
     "Expelled excluded from reception and dashboard",

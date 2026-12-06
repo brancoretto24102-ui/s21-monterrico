@@ -63,7 +63,7 @@ Datos sintéticos en PostgreSQL PGlite y Chromium 158. Se conserva el alcance de
 | CP-57 | Dashboard sin cierre mensual | Aprobado en entorno local | `dashboard-live.test.ts` |
 | CP-58 | Tarea programada | Configuración verificada; primera ejecución programada nueva pendiente | Una tarea existente; prueba local idempotente. Comprobación posterior al despliegue pendiente. |
 | CP-59 | Rendimiento antes y después | Medido en local; 2 solicitudes iniciales y carga equivalente | `docs/evidence/v21-performance.json`; comparación local con V2.0 |
-| CP-60 | Comparación de datos | Reversión local sin alterar informes ni vigencias; guardia transaccional preparada | Guardia de integridad de la migración y prueba del SQL de reversión |
+| CP-60 | Comparación de datos | Reversión local sin alterar informes ni vigencias; guardia transaccional aprobada en producción | Guardia de integridad de la migración y prueba del SQL de reversión |
 
 ## Evidencia adicional
 
@@ -79,3 +79,7 @@ Datos sintéticos en PostgreSQL PGlite y Chromium 158. Se conserva el alcance de
 ## Límites de validación
 
 La autenticación de navegador es simulada en QA. Las credenciales y datos personales reales no se usan en capturas públicas. La ejecución programada posterior y el flujo completo con sesión real se documentan por separado de estas pruebas.
+
+## Filtro de tipo de predicación
+
+Se agregaron pruebas de cambios históricos de tipo, clasificación conservada en informes corregidos, meses pendientes, metas, borradores, estados protegidos, resúmenes y combinación de filtros. `dashboard-type-filter.test.ts` verifica estos cálculos y el recorrido de Chromium comprueba la selección y restauración desde la interfaz. La evaluación cronológica real de solo lectura se ejecutó en producción; los casos identificables se conservan en la propuesta privada y no se aplican masivamente.

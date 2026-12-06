@@ -15,7 +15,7 @@ Cuando se confirma un SI de un inactivo posterior a su vigencia, el estado se ac
 
 ## Dashboard y seguimiento
 
-Publicadores bajo seguimiento suma activos e inactivos. Los expulsados se excluyen durante sus meses de expulsión. La cobertura y los pendientes corresponden a activos; los borradores con participación siguen reflejando el avance provisional.
+Publicadores bajo seguimiento suma activos e inactivos. Los expulsados se excluyen durante sus meses de expulsión. El filtro Tipo de predicación permite consultar Normal, Auxiliar por campaña, Auxiliar de continuo, Regular, Especial o Misionero, y se combina con los demás filtros. Todos los tipos de predicación restablece la vista general. Respeta la clasificación de cada informe y las vigencias del período. La cobertura y los pendientes corresponden a activos; los borradores con participación siguen reflejando el avance provisional.
 
 En Seguimiento de inactividad puedes filtrar por mes, grupo, estado, secuencia, próximos a inactividad, inactivos, reactivados y datos pendientes. Cinco meses confirmados aparecen con prioridad. Los meses desconocidos requieren verificación: no equivalen a NO.
 
