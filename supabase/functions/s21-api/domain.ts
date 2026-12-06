@@ -1,6 +1,6 @@
 export type Row=Record<string,any>;
 export const MONTHS=['Septiembre','Octubre','Noviembre','Diciembre','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto'];
-export const PERMISSIONS=[['dashboard','Ver dashboard'],['masters.read','Consultar todos los maestros'],['publishers.read','Consultar publicadores'],['groups.read','Consultar grupos'],['publishers.write','Administrar publicadores'],['groups.write','Administrar grupos'],['catalogs.write','Administrar catálogos y metas'],['assignments.write','Administrar vigencias'],['reports.write','Registrar informes'],['reports.submit','Enviar informes'],['reports.correct','Corregir informes enviados'],['reports.clear','Vaciar datos de informes'],['periods.write','Cerrar y reabrir períodos'],['comments.read','Consultar comentarios'],['groups.all','Todos los grupos'],['pdf.single','Exportar PDF individual'],['pdf.bulk','Exportar PDF masivo y ZIP'],['import','Importar Excel'],['audit','Consultar auditoría'],['users.write','Administrar usuarios y perfiles'],['backup','Respaldo y recuperación'],['families.read','Consultar familias'],['families.write','Gestionar familias'],['families.history','Consultar historial familiar'],['aliases.manage','Revisar y migrar apodos'],['expelled.read','Consultar y exportar expulsados'],['inactivity.read','Seguimiento de inactividad'],['states.reconcile','Revisar reconciliación de estados']] as const;
+export const PERMISSIONS=[['dashboard','Ver dashboard'],['masters.read','Consultar todos los maestros'],['publishers.read','Consultar publicadores'],['groups.read','Consultar grupos'],['publishers.write','Administrar publicadores'],['groups.write','Administrar grupos'],['catalogs.write','Administrar catálogos y metas'],['assignments.write','Administrar vigencias'],['reports.write','Registrar informes'],['reports.submit','Enviar informes'],['reports.correct','Corregir informes enviados'],['reports.correct.group','Corregir informes del grupo autorizado'],['reports.clear','Vaciar datos de informes'],['periods.write','Cerrar y reabrir períodos'],['comments.read','Consultar comentarios'],['groups.all','Todos los grupos'],['pdf.single','Exportar PDF individual'],['pdf.bulk','Exportar PDF masivo y ZIP'],['import','Importar Excel'],['audit','Consultar auditoría'],['users.write','Administrar usuarios y perfiles'],['backup','Respaldo y recuperación'],['families.read','Consultar familias'],['families.write','Gestionar familias'],['families.history','Consultar historial familiar'],['aliases.manage','Revisar y migrar apodos'],['expelled.read','Consultar y exportar expulsados'],['inactivity.read','Seguimiento de inactividad'],['states.reconcile','Revisar reconciliación de estados']] as const;
 export const GUEST_PERMISSIONS=['dashboard','publishers.read','groups.read','comments.read','groups.all','pdf.single','pdf.bulk'] as const;
 export const DEFAULT_TYPES:Row[]=[
  {id:'PUB',name:'Normal',counts_hours:0,goal_kind:'none',monthly_goal:null,annual_goal:null,monthly_reference:null,requires_campaign:0,description:'Participación y cursos bíblicos.'},
@@ -30,6 +30,7 @@ export function overlaps(a:Row,b:Row){return a.start_month<=(b.end_month||'9999-
 export function typeVersion(t:Row|undefined,m:string):Row|undefined{if(!t)return;const v=parseJSON<Row[]>(t.versions,[]).filter(v=>v.since<=m).sort((a,b)=>b.since.localeCompare(a.since))[0];return v?{...t,...v}:t;}
 export function inScope(a:Row,g:string|null){return a.permissions.includes('groups.all')||a.groups.includes(g);}
 export function can(a:Row,p:string){const ps=a?.permissions||[];return ps.includes(p)||(['publishers.read','groups.read'].includes(p)&&ps.includes('masters.read'));}
+export function canCorrectReport(a:Row,group?:string|null){return can(a,'reports.correct')||can(a,'reports.correct.group')&&(group===undefined||inScope(a,group));}
 export function validateReport(i:Row,counts:boolean,complete=false,allowEmpty=false){const e:string[]=[];
  if(i.participation!=null&&!['SI','NO'].includes(i.participation))e.push('Selecciona SI o NO en participación.');
  for(const k of ['hours','courses'])if(i[k]!=null&&(typeof i[k]!=='number'||!Number.isFinite(i[k])||i[k]<0))e.push(`${k==='hours'?'Horas':'Cursos bíblicos'} debe ser un número no negativo.`);
@@ -38,7 +39,7 @@ export function validateReport(i:Row,counts:boolean,complete=false,allowEmpty=fa
  if(i.participation==='NO'&&i.hours>0)e.push('Una participación NO no puede tener horas positivas.');
  if(complete&&!allowEmpty&&i.participation==null)e.push('Falta registrar la participación.');
  if(complete&&!allowEmpty&&counts&&i.participation==='SI'&&i.hours==null&&!String(i.comment||'').trim())e.push('Registra las horas o explica por qué no se contabilizaron.');return e;}
-export function goalFor(t:Row|undefined,m:string,r?:Row):number|null{const v=typeVersion(t,m);if(!v||!v.counts_hours)return null;if(r&&parseJSON<string[]>(r.quality,[]).includes('meta_historica'))return null;return v.goal_kind==='annual'?(v.monthly_reference??v.annual_goal/12):v.monthly_goal;}
+export function goalFor(t:Row|undefined,m:string,r?:Row):number|null{const v=typeVersion(t,m);if(!v||!v.counts_hours)return null;if(v.id==='PAC')return 30;if(r&&parseJSON<string[]>(r.quality,[]).includes('meta_historica'))return null;return v.goal_kind==='annual'?(v.monthly_reference??v.annual_goal/12):v.monthly_goal;}
 export function reportQualityValid(quality:unknown){const flags=parseJSON<unknown>(quality,null);return Array.isArray(flags)&&!flags.includes('duplicado_conflictivo');}
 /** A saved SI/NO is visible immediately. Null participation and unresolved conflicts remain pending. */
 export function registeredReports(reports:Row[],includeDrafts=true){
@@ -75,7 +76,25 @@ export function computeDashboard(data:Row,f:Row){
  const reportsByPerson=new Map<string,Row[]>(),receivedByPerson=new Map<string,Row[]>(),reportIndex=new Map<string,Row>(),typeIndex=new Map(types.map(t=>[t.id,t]));
  for(const report of reportList){const list=reportsByPerson.get(report.publisher_id)||[];list.push(report);reportsByPerson.set(report.publisher_id,list);const key=report.publisher_id+'/'+report.month;if(!reportIndex.has(key))reportIndex.set(key,report);}
  for(const report of received){if(!report.counts_hours)continue;const list=receivedByPerson.get(report.publisher_id)||[];list.push(report);receivedByPerson.set(report.publisher_id,list);}
- const goals=selected.map(p=>{const rs=receivedByPerson.get(p.id)||[];let target=0,unknown=false,eligible=0;for(const m of months){if(f.group&&at(p,'group',m)!==f.group||!['ACTIVO','INACTIVO'].includes(at(p,'status',m))||!typeMatches(p,m))continue;const r=reportIndex.get(p.id+'/'+m),t=typeIndex.get(r?.type_id||at(p,'preaching',m));if(!t?.counts_hours)continue;eligible++;const g=goalFor(t,m,r);if(g==null)unknown=true;else target+=g;}return{publisher:p,hours:rs.reduce((s,r)=>s+(r.participation==='SI'?Number(r.hours||0):0),0),target:unknown?null:target,eligible,missing:Math.max(0,eligible-rs.length),comments:(reportsByPerson.get(p.id)||[]).filter(r=>r.comment),type:typeIndex.get(f.preachingType||typeAt(p,latest))};}).filter(g=>g.eligible>0);
+ const goals=selected.flatMap(p=>{
+  const groups=new Map<string,Row>();
+  for(const m of months){
+   if(f.group&&at(p,'group',m)!==f.group||!['ACTIVO','INACTIVO'].includes(at(p,'status',m))||!typeMatches(p,m))continue;
+   const r=reportIndex.get(p.id+'/'+m),t=typeVersion(typeIndex.get(r?.type_id||at(p,'preaching',m)),m);
+   if(!t?.counts_hours)continue;
+   const row=groups.get(t.id)||{key:p.id+'/'+t.id,publisher:p,type:t,hours:0,target:0,unknown:false,eligible:0,missing:0,comments:[] as Row[],months:[] as string[]};
+   const goal=goalFor(t,m,r);if(goal==null)row.unknown=true;else row.target+=goal;
+   row.eligible++;row.months.push(m);groups.set(t.id,row);
+  }
+  for(const row of groups.values()){
+   const reports=(receivedByPerson.get(p.id)||[]).filter(r=>r.type_id===row.type.id&&row.months.includes(r.month));
+   row.hours=reports.reduce((sum,r)=>sum+(r.participation==='SI'?Number(r.hours||0):0),0);
+   row.missing=Math.max(0,row.eligible-reports.length);
+   row.comments=(reportsByPerson.get(p.id)||[]).filter(r=>r.type_id===row.type.id&&r.comment);
+   row.target=row.unknown?null:row.target;
+  }
+  return [...groups.values()].sort((a,b)=>(b.type.id===typeAt(p,latest)?1:0)-(a.type.id===typeAt(p,latest)?1:0));
+ });
  return{roster,total:roster.length,active:roster.filter(p=>at(p,'status',latest)==='ACTIVO').length,inactive:roster.filter(p=>at(p,'status',latest)==='INACTIVO').length,expelled:roster.filter(p=>at(p,'status',latest)==='EXPULSADO').length,received:received.length,drafts,confirmed:received.length-drafts,provisional:drafts>0,receivedReports:received,pending:Math.max(0,expected-activeReceived),expected,activeReceived,inactiveReceived:received.length-activeReceived,yes:yes.length,no:no.length,uniqueParticipants:new Set(yes.map(r=>r.publisher_id)).size,hours,courses,participation:yes.length+no.length?yes.length/(yes.length+no.length)*100:0,coverage:expected?activeReceived/expected*100:0,trend,goals,reportList,months,cutoff,closedThrough:lastClosedMonth(f.asOf),historyUnverified:roster.some(p=>p.historical_since>latest)};
 }
 

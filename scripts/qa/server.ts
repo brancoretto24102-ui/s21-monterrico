@@ -33,7 +33,7 @@ for(let n=1;n<=133;n++){
  const id='synthetic-'+n;
  const surname=['Zeta','Arias','Cano','Cano','Del Valle','Acosta'][(n-1)%6];
  await service.statement("INSERT INTO publishers(id,code,names,surnames,full_name,alias,gender,group_id,preaching_type_id,status,historical_since) VALUES(?,?,?,?,?,?,'MASCULINO',?,?,'ACTIVO','2024-01')",[
-  id,String(n).padStart(3,'0'),names[(n-1)%6],surname,surname+' '+names[(n-1)%6],surname+' '+names[(n-1)%6]+' '+String(n).padStart(3,'0'),
+  id,String(n).padStart(3,'0'),names[(n-1)%6]+' '+String(n).padStart(3,'0'),surname,surname+' '+names[(n-1)%6]+' '+String(n).padStart(3,'0'),surname+' '+names[(n-1)%6]+' '+String(n).padStart(3,'0'),
   'G'+(Math.floor((n-1)/20)%6+1),n%9===0?'PR':'PUB'
  ]).run();
  for(const [kind,value] of [['group','G'+(Math.floor((n-1)/20)%6+1)],['status','ACTIVO'],['preaching',n%9===0?'PR':'PUB'],['role','HERMANO'],['condition','OO']]){

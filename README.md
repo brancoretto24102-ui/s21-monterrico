@@ -6,14 +6,14 @@ Gestión de publicadores, grupos, informes mensuales y exportaciones S-21. Inter
 
 ## Acceso y uso
 
-Ingresa con una cuenta autorizada de Monterrico: Google o Microsoft cuando estén configurados, o la contraseña existente de S-13. Los permisos de S-21 son independientes: el administrador autoriza cada correo, perfil y grupos. Al guardar un usuario nuevo puede preparar una cuenta sin contraseña para Google / Microsoft, o elegir la contraseña inicial 1234567890 si la política del servicio la permite. Las cuentas ya existentes conservan su contraseña al vincularse. No se envían invitaciones. La sesión permanece en memoria; al recargar se solicita iniciar sesión nuevamente. No existe promoción automática del primer visitante.
+Ingresa con una cuenta autorizada de Monterrico: Google o Microsoft cuando estén configurados, o la contraseña existente de S-13. Los permisos de S-21 son independientes: el administrador autoriza cada correo, perfil y grupos. Al guardar un usuario nuevo puede preparar una cuenta sin contraseña para Google / Microsoft, o elegir la contraseña inicial del servicio si la política del servicio la permite. Las cuentas ya existentes conservan su contraseña al vincularse. No se envían invitaciones. La sesión permanece en memoria; al recargar se solicita iniciar sesión nuevamente. No existe promoción automática del primer visitante.
 
 - Maestros de publicadores, grupos, perfiles, clasificaciones, estados y predicación. Encargado y auxiliar vinculados a usuarios habilitados.
 - Recepción mensual por grupo: participación sí/no, cursos bíblicos, comentarios y horas cuando corresponde al tipo vigente. Los borradores, pendientes y la respuesta NO se distinguen.
 - Campañas y responsabilidades con meses inclusivos y metas versionadas. Año de servicio 2026: septiembre de 2025–agosto de 2026; 2027: septiembre de 2026–agosto de 2027.
-- Correcciones autorizadas con motivo, solicitudes de encargados, períodos cerrados y auditoría.
-- Dashboard con filtros por año, mes, grupo y persona; horas, metas, cursos-mes, participación y estados.
-- PDF individual y ZIP masivo: apodos, dos años por registro, corte y organización seleccionables. Plantilla y fuentes privadas disponibles solo con permiso de exportación.
+- Correcciones autorizadas con motivo, corrección histórica de encargados en su grupo, períodos cerrados y auditoría.
+- Dashboard con filtros por año, mes, grupo, persona y tipo de predicación; horas, metas, cursos-mes, participación y estados.
+- PDF individual y ZIP masivo: nombre único del publicador, dos años por registro, corte y organización seleccionables. Plantilla y fuentes privadas disponibles solo con permiso de exportación.
 - Importación del Excel DATA/GRUPOS/HORAS con previsualización y revisión de conflictos; respaldos JSON.
 
 Los registros se administran en la base privada. Los archivos del Excel y los datos personales no se incluyen en el repositorio público.
@@ -54,7 +54,7 @@ El asesor de Supabase informa de RLS sin políticas para las tablas privadas: co
 
 ## Exportación para el superintendente
 
-Al entrar a Registros S-21 se debe elegir explícitamente Año 1 y Año 2 de servicio. Se muestran como rangos: 2025-2026 significa septiembre de 2025 a agosto de 2026, y 2026-2027 significa septiembre de 2026 a agosto de 2027. El primer registro va arriba y el segundo abajo, en A4. Se conserva el nombre completo dentro del formulario y APODO.pdf como archivo; los apodos repetidos en una carpeta llevan el código.
+Al entrar a Registros S-21 se debe elegir explícitamente Año 1 y Año 2 de servicio. Se muestran como rangos: 2025-2026 significa septiembre de 2025 a agosto de 2026, y 2026-2027 significa septiembre de 2026 a agosto de 2027. El primer registro va arriba y el segundo abajo, en A4. El nombre completo se utiliza en el formulario, las listas y NOMBRE_COMPLETO.pdf; los nombres repetidos en una carpeta llevan el código. Si se marca Sordo(a), el nombre del formulario termina en (Sordo) o (Sorda), según el sexo.
 
 El preset de envío crea, en orden, Grupo 1, Grupo 2, Grupo 3, Grupo 4, Grupo 5, Grupo 6, Grupo Precursores regulares, especiales y misioneros, Inactivos y Expulsados. Cada publicador aparece una vez. Los inactivos tienen prioridad sobre el tipo de predicación y la organización utiliza las vigencias al corte.
 
@@ -66,7 +66,7 @@ La web incluye manifiesto PWA, iconos PNG de 192 y 512 píxeles, icono maskable,
 
 ## Alta y restablecimiento de contraseñas
 
-En Usuarios y perfiles, guardar un usuario habilitado prepara su cuenta de Auth cuando todavía no existe. El método Google / Microsoft crea la cuenta sin contraseña y no utiliza una clave inicial. El método de contraseña conserva la clave inicial 1234567890 y exige definir y repetir la contraseña personal: mínimo seis caracteres, una mayúscula, una minúscula, un número y un carácter especial en las comprobaciones del aplicativo. Auth también aplica su política compartida: la observada el 16/11/2026 exige 12 caracteres y las cuatro clases, por lo que rechaza esa clave inicial y contraseñas personales más cortas. Los errores se muestran con ese motivo, sin reducir la política global de S-13.
+En Usuarios y perfiles, guardar un usuario habilitado prepara su cuenta de Auth cuando todavía no existe. El método Google / Microsoft crea la cuenta sin contraseña y no utiliza una clave inicial. El método de contraseña conserva la clave inicial del servicio y exige definir y repetir la contraseña personal: mínimo seis caracteres, una mayúscula, una minúscula, un número y un carácter especial en las comprobaciones del aplicativo. Auth también aplica su política compartida: la observada el 16/11/2026 exige 12 caracteres y las cuatro clases, por lo que rechaza esa clave inicial y contraseñas personales más cortas. Los errores se muestran con ese motivo, sin reducir la política global de S-13.
 
 Al escribir, cada requisito indica Cumple o Falta y se informa si las contraseñas no coinciden. La ayuda explica que un carácter especial es un símbolo y muestra ejemplos: ! @ # $ % & * ?. Los espacios no cuentan como símbolos. El servidor también enumera todos los requisitos pendientes y aporta los ejemplos si falta el símbolo.
 
@@ -89,3 +89,11 @@ Si el usuario se guardó pero falló la creación de Auth, la respuesta distingu
 ## Novedades V2.1
 
 Semáforo operativo, estados bidireccionales y exportación histórica individual. [Documentación técnica](docs/s21-v21.md), [manual breve](docs/s21-v21-manual.md), [matriz de pruebas](docs/s21-v21-pruebas.md) y [rendimiento](docs/s21-v21-rendimiento.md). La reconciliación histórica se prepara sin escribir y requiere autorización separada para aplicarse.
+
+## Novedades V2.2
+
+La ficha abre directamente todos los informes y permite volver de observaciones y correcciones conservando la ficha. Los auxiliares de continuo tienen una meta de 30 horas por cada mes clasificado como continuo. Los meses de campaña dudosos se confirman en Revisión y correcciones.
+
+El nombre único se forma con apellidos y nombres, sin un apodo editable independiente. Los apellidos se separan en paterno y materno; los compuestos pendientes requieren revisión. Los códigos actuales se conservan, y las altas reciben un código único generado por el sistema. La marca Sordo(a) añade (Sordo) o (Sorda) al nombre del S-21.
+
+Inactivo deja de ser una opción manual. La participación confirmada reactiva incluso cuando coincide con el mes de una antigua vigencia de inactividad. Una corrección histórica vuelve a evaluar la evidencia; los antecedentes sin respaldo se responden Sí o No en Revisión y correcciones, con motivo y auditoría. [Detalles y verificación](docs/s21-v22.md).

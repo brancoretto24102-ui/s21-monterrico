@@ -1,9 +1,11 @@
+import {publisherView} from '../supabase/functions/s21-api/publisher-identity.ts';
 import {exportYears} from '../supabase/functions/s21-api/export-years.ts';
 import {type Row,valueAt,currentMonth,serviceYear} from './domain.ts';
 
 export const S21_FOLDERS=[...Array.from({length:6},(_,i)=>`Grupo ${i+1}`),'Grupo Precursores regulares, especiales y misioneros','Inactivos','Expulsados'];
 export const serviceYearRange=(year:number)=>`${year-1}-${year}`;
 export const safeFileName=(s:string)=>s.replace(/[<>:"/\\|?*\x00-\x1f]/g,' ').replace(/[. ]+$/,'').trim();
+const fileBase=(name:string)=>{let result='';for(const char of safeFileName(name)){if(new TextEncoder().encode(result+char).length>180)break;result+=char;}return result.trim();};
 export function validateExportYears(years:number[]){
  if(years.length!==2||years.some(y=>!Number.isInteger(y)||y<1901||y>2100))return 'Selecciona el año 1 y el año 2 de servicio antes de continuar.';
  if(years[1]<=years[0])return 'El año 2 de servicio debe ser posterior al año 1.';
@@ -64,11 +66,12 @@ export function buildExportPlan(data:Row,ids:string[],cutoff:string,mode:string,
  }
  const reports=new Map<string,Row[]>();
  for(const report of data.reports||[]){const list=reports.get(report.publisher_id)||[];list.push(report);reports.set(report.publisher_id,list);}
- const rows:Row[]=data.publishers.filter((p:Row)=>wanted.has(p.id)).map((person:Row)=>{
+ const rows:Row[]=data.publishers.filter((p:Row)=>wanted.has(p.id)).map((source:Row)=>{
+  const person=publisherView(source);
   const scoped={...data,histories:histories.get(person.id)??[],reports:reports.get(person.id)??[]};
   const context=data.export_context?.[person.id]||exportYears(person,scoped,cutoff,years,currentMonth(),data.export_options);
   return {person,...context,years:['INACTIVO','EXPULSADO'].includes(context.status)?context.years:years,
-   folder:folderFor(person,scoped,cutoff,mode),base:safeFileName(person.alias)||person.code};
+   folder:folderFor(person,scoped,cutoff,mode),base:fileBase(person.alias)||person.code};
  });
  if(rows.length!==wanted.size||new Set(rows.map(r=>r.person.id)).size!==rows.length)throw Error('Hay publicadores que ya no están disponibles. Actualiza la selección.');
  const ordered=mode==='organized'

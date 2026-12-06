@@ -1,0 +1,19 @@
+{
+  "browser": "158.0.8127.0",
+  "checks": [
+    "Direct complete history without partial count",
+    "Back from observations and dashboard comments",
+    "Nested edit preserves publisher card and report tab",
+    "Saved observations refresh in the retained card",
+    "Separate paternal and maternal surname fields",
+    "No editable publisher code or independent alias",
+    "Generated unique code",
+    "Deaf checkbox and shared name preview",
+    "Sorda in exported PDF text",
+    "Continuous goal separated from uncertain campaign months",
+    "Sí/No review decision applies classification",
+    "Mobile form fits viewport"
+  ],
+  "historicalReports": 27,
+  "errors": []
+}

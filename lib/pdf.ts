@@ -1,3 +1,4 @@
+import {s21PublisherName,publisherName} from '../supabase/functions/s21-api/publisher-identity';
 import {apiRequest} from '../src/api';
 import {Row,MONTHS,serviceMonths,valueAt,parseJSON,registeredReports,closedReportingCutoff} from './domain';
 import {buildExportPlan,S21_FOLDERS,serviceYearRange,validateExportYears} from './export-plan';
@@ -22,7 +23,7 @@ export async function generateS21(person:Row,data:Row,years:number[],cutoff:stri
  const boundaries=[158.3518,176.2617,193.9928,211.7248,229.4559,247.2759,265.0070,282.7381,300.4692,318.2892,336.0203,353.7514,372.1086];
  for(let half=0;half<2;half++){
   const year=years[half]||years[0]+half,off=420.947*half,at=[`${year}-08`,cutoff.slice(0,7)].sort()[0];const role=valueAt(person,'role',at,data.histories),type=valueAt(person,'preaching',at,data.histories);
-  const fullname=person.full_name,sz=Math.min(11,500/regular.widthOfTextAtSize(fullname,1));draw(fullname,67,49+off,sz);if(person.birth_date)draw(date(person.birth_date),134,63.6+off,10.5);if(person.baptized&&person.baptism_date)draw(date(person.baptism_date),124.5,78.1+off,10.5);
+  const fullname=s21PublisherName(person),sz=Math.min(11,500/regular.widthOfTextAtSize(fullname,1));draw(fullname,67,49+off,sz);if(person.birth_date)draw(date(person.birth_date),134,63.6+off,10.5);if(person.baptized&&person.baptism_date)draw(date(person.baptism_date),124.5,78.1+off,10.5);
   cross(person.gender==='MASCULINO'?388.8:490.2,60+off,5);cross(valueAt(person,'condition',at,data.histories)==='UNGIDO'?490.2:388.8,74.5+off,5);
   if(role==='ANCIANO')cross(21.65,88.95+off,5);if(role==='SM')cross(85.2,88.95+off,5);if(['PR','PE','MIS'].includes(type))cross(({PR:205.92,PE:330.92,MIS:456.52} as Row)[type],88.95+off,5);
   center(year,18,139+off,101,156.3+off,11,bold);let total=0,hasHours=false;
@@ -34,7 +35,7 @@ export async function generateS21(person:Row,data:Row,years:number[],cutoff:stri
    if(r.comment)notes(r.comment,top,bottom,year,MONTHS[i]);
   }if(hasHours)center(Number(total.toFixed(2)),314,372.5+off,411.8,389+off,10.5,bold);
  }
- if(annexes.length){let p=doc.addPage([595.2,841.9]),y=55;const heading=()=>{draw('OBSERVACIONES DEL REGISTRO S-21',42,55,16,bold,p);draw(person.alias,42,80,11,bold,p);draw(person.full_name,42,100,10,regular,p);};heading();y=135;
+ if(annexes.length){let p=doc.addPage([595.2,841.9]),y=55;const heading=()=>{draw('OBSERVACIONES DEL REGISTRO S-21',42,55,16,bold,p);draw(person.alias,42,80,11,bold,p);draw(s21PublisherName(person),42,100,10,regular,p);};heading();y=135;
   for(const n of annexes){const ls=wrap(n.text,11,510);if(y+ls.length*15+55>795){p=doc.addPage([595.2,841.9]);heading();y=135;}draw(`Nota ${n.index} · ${n.month} · Año de servicio ${n.year}`,42,y,11,bold,p);y+=24;for(const line of ls){if(y>795){p=doc.addPage([595.2,841.9]);heading();y=135;}draw(line,42,y,11,regular,p);y+=15;}y+=22;}
  }
  doc.setTitle(`S-21 · ${person.alias} · ${years.map(serviceYearRange).join(' y ')}`);doc.setSubject(`Informes hasta ${cutoff}.`);return{bytes:await doc.save(),annexes:annexes.length};
