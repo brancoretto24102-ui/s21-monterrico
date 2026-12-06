@@ -12,7 +12,8 @@
     "Traditional filenames",
     "Publisher family integration",
     "Mobile width",
-    "Unsaved family edit confirmation"
+    "Unsaved family edit confirmation",
+    "Manual refresh preserves family edit"
   ],
   "pdfs": 4,
   "errors": []

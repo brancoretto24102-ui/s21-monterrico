@@ -29,7 +29,7 @@ export default function FamiliesPanel({data,notify,publisherId,onClose,onDirtyCh
   apiRequest('state?view=families').then(result=>{if(live){setFamilies(result.families);setRestricted(result.restricted_members??[]);setError('');}})
    .catch(e=>{if(live)setError(e.message);});
   return()=>{live=false;};
- },[reload]);
+ },[reload,data.actor,data.publishers]);
  const list=(families??[]).filter(f=>
   (!status||f.active===(status==='active')) &&
   (!group||f.members.some(m=>people.get(m.publisher_id)?.group_id===group)) &&

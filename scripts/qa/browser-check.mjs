@@ -54,6 +54,8 @@ await page.getByRole('cell',{name:'Familia sintética Zeta',exact:true}).waitFor
 await page.screenshot({path:new URL('families-desktop.png',evidence).pathname,fullPage:true});
 await page.getByRole('button',{name:'Consultar / editar',exact:true}).click();
 await page.getByLabel('Nombre de la familia',{exact:true}).fill('Edición pendiente de prueba');
+await page.getByRole('button',{name:'Actualizar datos',exact:true}).click();
+assert.equal(await page.getByLabel('Nombre de la familia',{exact:true}).inputValue(),'Edición pendiente de prueba');
 page.removeAllListeners('dialog');
 page.once('dialog',dialog=>dialog.dismiss());
 await page.getByRole('button',{name:'Dashboard',exact:true}).click();
@@ -111,7 +113,7 @@ await page.screenshot({path:new URL('families-mobile.png',evidence).pathname,ful
 const fits=await page.evaluate(()=>({viewport:innerWidth,width:document.documentElement.scrollWidth}));
 assert.equal(fits.width<=fits.viewport+1,true,JSON.stringify(fits));
 assert.deepEqual(errors,[]);
-const result={browser:await browser.version(),checks:['Create complete family','Historical source','Search by alias','Family history','Group-first family order','Default numbering','ZIP matches preview','A4 PDFs','Traditional filenames','Publisher family integration','Mobile width','Unsaved family edit confirmation'],pdfs:names.length,errors};
+const result={browser:await browser.version(),checks:['Create complete family','Historical source','Search by alias','Family history','Group-first family order','Default numbering','ZIP matches preview','A4 PDFs','Traditional filenames','Publisher family integration','Mobile width','Unsaved family edit confirmation','Manual refresh preserves family edit'],pdfs:names.length,errors};
 await fs.writeFile(new URL('browser-results.json',evidence),JSON.stringify(result,null,2)+'\n');
 console.log(JSON.stringify(result));
 await browser.close();
