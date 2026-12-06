@@ -3,12 +3,16 @@ import type {Row} from './domain.ts';
 import {validateNewPassword} from './password-policy.ts';
 import {accessFailure} from './session-auth.ts';
 
-export const TEMP_PASSWORD='1234567890';
+/** A fresh 192-bit secret per operation, generated only on the authenticated server. */
+export function generateTemporaryPassword(){
+ const bytes=crypto.getRandomValues(new Uint8Array(24));
+ return 'Aa1!'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+}
 type Service=ReturnType<typeof createService>;
 export type CredentialRun=<T>(fn:(service:Service)=>Promise<T>)=>Promise<T>;
 export type AuthAdmin={create:(email:string,password?:string)=>Promise<string>;update:(id:string,password:string)=>Promise<void>};
 const fail=(message:string,status=400,code='CREDENTIAL_ERROR')=>Object.assign(new Error(message),{status,code});
-export function createCredentialService(run:CredentialRun,auth:AuthAdmin,clock=()=>new Date().toISOString()){
+export function createCredentialService(run:CredentialRun,auth:AuthAdmin,clock=()=>new Date().toISOString(),temporarySecret=generateTemporaryPassword){
  async function status(){return run(async s=>{const a=await s.actor(true),external=a.authentication_method==='oauth';return {id:a.id,name:a.name,email:a.email,authentication_method:a.authentication_method,must_change_password:!external&&!!a.must_change_password,credential_state:external?'ready':a.credential_state||'ready',can_change_password:!external&&(a.credential_state==='ready'||a.credential_state==='error'&&a.credential_operation==='change')};});}
  async function audit(s:Service,actor:Row,target:string,action:string,after:Row,before?:Row){
   await s.statement('INSERT INTO audit(id,at,actor,action,entity,entity_id,before_json,after_json,reason) VALUES(?,?,?,?,?,?,?,?,?)',[crypto.randomUUID(),clock(),actor.id,action,'users',target,before?JSON.stringify(before):null,JSON.stringify(after),'Administración de acceso S-21; sin registrar contraseñas.']).run();
@@ -66,8 +70,10 @@ export function createCredentialService(run:CredentialRun,auth:AuthAdmin,clock=(
   });
   if(op.done)return {must_change_password:op.mustChange,existing_account:true,provider_access:provider};
   let authId=op.authId as string|undefined;
+  const initialPassword=provider?undefined:temporarySecret();
   try{
-   if(provider)authId=await auth.create(op.email!);else if(authId)await auth.update(authId,TEMP_PASSWORD);else authId=await auth.create(op.email!,TEMP_PASSWORD);
+   if(initialPassword!==undefined&&(initialPassword.length<12||validateNewPassword(initialPassword,initialPassword)))throw new Error('La clave temporal segura no está disponible.');
+   if(provider)authId=await auth.create(op.email!);else if(authId)await auth.update(authId,initialPassword!);else authId=await auth.create(op.email!,initialPassword);
    await run(async s=>{
     const a=await s.actor();if(!a.permissions.includes('users.write'))throw fail('Tu permiso de administración cambió.',403);
     const result=await s.statement("UPDATE users SET subject=?,credential_state='ready',must_change_password=?,credential_operation=NULL,credential_operation_id=NULL,version=version+1 WHERE id=? AND credential_operation_id=? AND email=?",[authId,provider?0:1,id,op.operationId,op.email]).run();
@@ -75,7 +81,8 @@ export function createCredentialService(run:CredentialRun,auth:AuthAdmin,clock=(
     await audit(s,a,id,provider?'Crear acceso con Google o Microsoft':action==='reset'?'Restablecer contraseña inicial':'Crear acceso con contraseña inicial',{must_change_password:!provider,provider_access:provider});
    });
   }catch(error){const problem=accessFailure(error);await markFailure(id,op.operationId!,problem);throw fail(problem.message,502,problem.code);}
-  return {must_change_password:!provider,existing_account:false,provider_access:provider};
+  // The caller has users.write. Return once; never persist it in application state or audit.
+  return {must_change_password:!provider,existing_account:false,provider_access:provider,...(initialPassword?{temporary_password:initialPassword}:{})};
  }
  async function change(password:unknown,confirmation:unknown){
   const error=validateNewPassword(password,confirmation);if(error)throw fail(error);

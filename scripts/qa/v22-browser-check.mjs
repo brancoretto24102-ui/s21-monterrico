@@ -10,6 +10,7 @@ await service.mutation(a,{action:'assignment',data:{publisher_id:'synthetic-1',k
 await service.statement("UPDATE reports SET type_id='PAC',counts_hours=1,hours=30 WHERE publisher_id='synthetic-1' AND month>=?",[syStart]).run();
 await service.statement("UPDATE reports SET type_id='PA',quality='[\"meta_historica\"]' WHERE publisher_id='synthetic-1' AND month=?",[syStart]).run();
 await service.statement('SELECT s21.enqueue_publisher_reviews(?)',['synthetic-1']).run();
+await service.statement("INSERT INTO users(id,email,name,profile_id,credential_state) VALUES('qa-temporary-target','temporary@example.test','Cuenta sintética clave','consulta','pending')").run();
 const expected=(await service.rows("SELECT * FROM reports WHERE publisher_id='synthetic-10'")).length;
 const browser=await chromium.launch({headless:true,executablePath:await chrome.executablePath(),args:chrome.args});
 const context=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:'block',acceptDownloads:true});
@@ -81,7 +82,12 @@ await page.getByRole('checkbox',{name:'Numerar archivos según orden familiar'})
 const event=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar PDF',exact:true}).click();
 const download=await event;assert.match(download.suggestedFilename(),/^Ensayo Sintética Ana Lucía/);
 const text=execFileSync('pdftotext',[await download.path(),'-'],{encoding:'utf8'});assert(text.includes('Ensayo Sintética Ana Lucía (Sorda)'),text);
+await page.getByRole('button',{name:'Usuarios y perfiles',exact:true}).click();
+await page.locator('tr').filter({has:page.getByText('Cuenta sintética clave',{exact:true})}).getByRole('button',{name:'Crear acceso',exact:true}).click();
+const secretInput=dialog().getByLabel('Contraseña temporal',{exact:true});await secretInput.waitFor();
+assert.equal(await secretInput.getAttribute('type'),'password');assert((await secretInput.inputValue()).length>=52);
+await dialog().getByRole('button',{name:'Ya la copié',exact:true}).click();assert.equal(await page.getByLabel('Contraseña temporal',{exact:true}).count(),0);
 assert.deepEqual(errors,[]);
-const result={browser:await browser.version(),checks:['Direct complete history without partial count','Back from observations and dashboard comments','Nested edit preserves publisher card and report tab','Saved observations refresh in the retained card','Separate paternal and maternal surname fields','No editable publisher code or independent alias','Generated unique code','Deaf checkbox and shared name preview','Sorda in exported PDF text','Continuous goal separated from uncertain campaign months','Sí/No review decision applies classification','Mobile form fits viewport'],historicalReports:expected,errors};
+const result={browser:await browser.version(),checks:['Direct complete history without partial count','Back from observations and dashboard comments','Nested edit preserves publisher card and report tab','Saved observations refresh in the retained card','Separate paternal and maternal surname fields','No editable publisher code or independent alias','Generated unique code','Deaf checkbox and shared name preview','Sorda in exported PDF text','Continuous goal separated from uncertain campaign months','Sí/No review decision applies classification','Mobile form fits viewport','One-time random temporary-password dialog, hidden and cleared on close'],historicalReports:expected,errors};
 await fs.writeFile(new URL('../../docs/evidence/v22-browser-results.json',import.meta.url),JSON.stringify(result,null,2)+'\n');
 console.log(JSON.stringify(result));await browser.close();await pg.close();process.exit(0);

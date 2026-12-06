@@ -3,6 +3,7 @@ import {readFileSync,readdirSync,existsSync,statSync} from 'node:fs';
 import {resolve,extname} from 'node:path';
 import {PGlite} from '@electric-sql/pglite';
 import {createDatabase} from '../../supabase/functions/s21-api/database.ts';
+import {generateTemporaryPassword} from '../../supabase/functions/s21-api/credentials.ts';
 import {createService} from '../../supabase/functions/s21-api/service.ts';
 const baseline=resolve(import.meta.dirname,process.env.S21_BASELINE_DIR||'../../../s21-baseline');
 const {createService:createOld}=await import(baseline+'/supabase/functions/s21-api/service.ts');
@@ -78,6 +79,7 @@ for(const [port,version] of [[4173,'new'],[4174,'old']]){
     const a=await s.actor();const path=url.pathname.split('/').at(-1);
     if(path==='auth-status')value={must_change_password:false,can_change_password:true};
     else if(path==='template')value=assets;
+    else if(path==='credentials')value={temporary_password:generateTemporaryPassword(),must_change_password:true,provider_access:false};
     else if(path==='state')value=s.readFeature?await s.readFeature(a,url.searchParams):await s.state(a);
     else if(path==='mutate'||path==='import'){
      let text='';for await(const chunk of req)text+=chunk.toString();
