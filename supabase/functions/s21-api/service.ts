@@ -1,4 +1,6 @@
-import {type Row,DEFAULT_TYPES,PERMISSIONS,GUEST_PERMISSIONS,parseJSON,currentMonth,lastClosedMonth,previousMonth,validateMonth,validateReport,valueAt,historyAt,typeVersion,HISTORY_CONCEPTS,inScope,can} from './domain.ts';
+import {familyService,validDate} from './families.ts';
+import {proposeAlias,suggestAlias} from './aliases.ts';
+import {type Row,DEFAULT_TYPES,PERMISSIONS,GUEST_PERMISSIONS,parseJSON,currentMonth,lastClosedMonth,serviceYear,serviceMonths,previousMonth,validateMonth,validateReport,valueAt,historyAt,typeVersion,HISTORY_CONCEPTS,inScope,can} from './domain.ts';
 import type {Prepared,Database} from './database.ts';
 import {planTimeline} from './timeline.ts';
 export type Identity={userId:string,email:string,displayName:string,sessionCreatedAt?:string,authenticationMethod?:'password'|'oauth'};
@@ -11,10 +13,59 @@ async function one(sql:string,args:any[]=[]):Promise<Row|undefined>{return (awai
 const uid=()=>crypto.randomUUID(),now=()=>new Date().toISOString(),json=(x:any)=>JSON.stringify(x??null);
 function statement(sql:string,args:any[]=[]){return database().prepare(sql).bind(...args.map(x=>x===undefined?null:x));}
 function auditStatement(actor:Row,action:string,entity:string,id:string,before:any,after:any,reason='',conditional=false){return statement(`INSERT INTO audit(id,at,actor,action,entity,entity_id,before_json,after_json,reason) ${conditional?'SELECT ?,?,?,?,?,?,?,?,? WHERE changes()>0':'VALUES(?,?,?,?,?,?,?,?,?)'}`,[uid(),now(),actor.name||actor.email||actor.id,action,entity,id,before?json(before):null,after?json(after):null,reason]);}
+const families=familyService({rows,statement,batch:qs=>database().batch(qs),audit:auditStatement});
+async function aliases(a:Row,input?:Row) {
+ requirePermission(a,'aliases.manage');
+ requirePermission(a,'groups.all');
+ const people=await rows('SELECT id,code,alias,names,surnames,full_name,version FROM publishers ORDER BY code');
+ const candidates=people.map(p=>({id:p.id,code:p.code,alias:p.alias,version:p.version,...proposeAlias(p)}));
+ if(!input)return candidates;
+ if(!Array.isArray(input.changes)||!input.changes.length||input.changes.length>500)throw new ApiError('Selecciona los apodos que deseas guardar.');
+ const byId=new Map(candidates.map(p=>[p.id,p]));
+ const seen=new Set<string>(),qs:Prepared[]=[];
+ for(const change of input.changes){
+  const current=byId.get(change?.id);
+  if(!current||seen.has(current.id)||current.version!==change.version)throw new ApiError('La vista previa cambió. Actualízala antes de aplicar.',409);
+  seen.add(current.id);
+  const name=String(change.alias??current.proposed).trim();
+  if(!name||name.length>160)throw new ApiError('Escribe un apodo válido para cada caso seleccionado.');
+  if(name===current.alias)continue;
+  qs.push(statement('UPDATE publishers SET alias=?,version=version+1 WHERE id=? AND version=?',[name,current.id,current.version]));
+  qs.push(statement('INSERT INTO alias_changes(id,publisher_id,previous_alias,new_alias,publisher_version,changed_by) VALUES(?,?,?,?,?,?)',[uid(),current.id,current.alias,name,current.version+1,a.id]));
+  qs.push(auditStatement(a,'Actualizar apodo','publishers',current.id,{alias:current.alias},{alias:name},'Revisión de apodos'));
+ }
+ await database().batch(qs);
+ return {updated:qs.length/3};
+}
+async function readFeature(a:Row,query:URLSearchParams) {
+ const feature=query.get('view');
+ if(feature==='families')return families.overview(a);
+ if(feature==='family-history')return {revisions:await families.history(a,query.get('id')||'')};
+ if(feature==='aliases')return {aliases:await aliases(a)};
+ if(feature==='export-order'){
+  requirePermission(a,'pdf.bulk');
+  const cutoff=query.get('cutoff');
+  if(!validDate(cutoff))throw new ApiError('Selecciona una fecha de corte válida.');
+  if(!can(a,'families.read'))return {families:[]};
+  const data=await state(a,'masters');
+  return {families:await families.asOf(a,cutoff,data.publishers.map((p:Row)=>p.id))};
+ }
+ if(feature==='person-reports'){
+  const id=query.get('id');
+  const all=can(a,'groups.all'),groups=a.groups as string[];
+  const marks=groups.map(()=>'?').join(',')||'NULL';
+  const reports=await rows('SELECT * FROM reports WHERE publisher_id=?'+(all?'':` AND group_id IN (${marks})`),[id,...(all?[]:groups)]);
+  if(!can(a,'comments.read'))for(const report of reports)report.comment='';
+  return {reports};
+ }
+ const workspace=query.get('workspace')||'full';
+ const year=Number(query.get('year'));
+ return state(a,workspace,Number.isInteger(year)&&year>=1901&&year<=2100?year:serviceYear(lastClosedMonth()));
+}
 async function defaults(){
  if(await one('SELECT value FROM settings WHERE key=?',['defaults_v1']))return;
  const ps=PERMISSIONS.map(x=>x[0]);const leaders=['dashboard','masters.read','reports.write','reports.submit','comments.read','pdf.single'];
- const profiles=[['admin','Administrador',ps],['gestor','Gestor de informes',ps.filter(p=>!['users.write','backup'].includes(p))],['encargado','Encargado de grupo',leaders],['auxiliar','Auxiliar de grupo',leaders],['consulta','Consulta',['dashboard','masters.read','comments.read']],['invitado','Invitado',GUEST_PERMISSIONS]];
+ const profiles=[['admin','Administrador',ps],['gestor','Gestor de informes',ps.filter(p=>!['users.write','backup','families.read','families.write','families.history','aliases.manage'].includes(p))],['encargado','Encargado de grupo',leaders],['auxiliar','Auxiliar de grupo',leaders],['consulta','Consulta',['dashboard','masters.read','comments.read']],['invitado','Invitado',GUEST_PERMISSIONS]];
  const qs=profiles.map(([id,name,permissions])=>statement('INSERT OR IGNORE INTO profiles(id,name,permissions) VALUES(?,?,?)',[id,name,json(permissions)]));
  for(const t of DEFAULT_TYPES)qs.push(statement('INSERT OR IGNORE INTO preaching_types(id,name,counts_hours,goal_kind,monthly_goal,annual_goal,monthly_reference,requires_campaign,versions,description) VALUES(?,?,?,?,?,?,?,?,?,?)',[t.id,t.name,t.counts_hours,t.goal_kind,t.monthly_goal,t.annual_goal,t.monthly_reference,t.requires_campaign,json([{since:'1900-01',...t}]),t.description]));
  for(let i=1;i<=6;i++)qs.push(statement('INSERT OR IGNORE INTO groups(id,code,name) VALUES(?,?,?)',[`G${i}`,`G${i}`,`Grupo ${i}`]));
@@ -36,21 +87,31 @@ async function actor(allowPasswordChange=false):Promise<Row>{
 }
 function requirePermission(a:Row,p:string){if(!can(a,p))throw new ApiError('Tu perfil no permite esta operación.',403);}
 function requireScope(a:Row,g:string|null){if(!inScope(a,g))throw new ApiError('Este grupo está fuera de tu ámbito autorizado.',403);}
-async function state(a:Row){
+async function state(a:Row,view='full',year=serviceYear(lastClosedMonth())){
+ const full=view==='full',dashboard=view==='dashboard',users=full||view==='users'||view==='groups',masters=['masters','families','users','groups','types','catalogs','assignments','audit'].includes(view),review=!masters&&(full||view==='review'||view==='reports');
  const all=can(a,'groups.all'),g=a.groups as string[],marks=g.map(()=>'?').join(',')||'NULL';
  const currentGroup=`COALESCE((SELECT h.value FROM histories h WHERE h.publisher_id=publishers.id AND h.kind='group' AND h.start_month<=? AND COALESCE(h.end_month,'9999-12')>=? ORDER BY h.start_month DESC LIMIT 1),group_id)`;
  const pWhere=all?'':` WHERE ${currentGroup} IN (${marks}) OR id IN (SELECT publisher_id FROM reports WHERE group_id IN (${marks}))`;
  const pubArgs=all?[]:[currentMonth(),currentMonth(),...g,...g];
- const [pubs,reps,hs,gs,types,cats,cs,periods,requests,profs,us,is,logs,imps]=await Promise.all([
+ const reportScope=all?'true':`group_id IN (${marks})`;
+ const months=serviceMonths(year),scopeArgs=all?[]:g;
+ const reportColumns=dashboard?'id,publisher_id,month,group_id,type_id,counts_hours,hours,courses,participation,state,quality,version,updated_at,comment':'*';
+ const [pubs,reps,hs,gs,types,cats,cs,periods,requests,profs,us,is,logs,imps,reportMonths,pendingReview]=await Promise.all([
   rows('SELECT * FROM publishers'+pWhere,pubArgs),
-  rows('SELECT * FROM reports'+(all?'':` WHERE group_id IN (${marks})`),all?[]:g),
+  masters?Promise.resolve([]):rows(`SELECT ${reportColumns} FROM reports WHERE ${reportScope}`+(dashboard?' AND month>=? AND month<=?':''),dashboard?[...scopeArgs,months[0],months[11]]:scopeArgs),
   rows('SELECT * FROM histories'+(all?'':` WHERE publisher_id IN (SELECT id FROM publishers${pWhere})`),pubArgs),
   rows('SELECT * FROM groups'+(all?'':` WHERE id IN (${marks})`),all?[]:g),rows('SELECT * FROM preaching_types'),rows('SELECT * FROM catalogs'),rows('SELECT * FROM campaigns'),rows('SELECT * FROM periods'),
-  (can(a,'reports.write')||can(a,'reports.correct'))?rows('SELECT * FROM corrections'+(all?'':` WHERE publisher_id IN (SELECT id FROM publishers${pWhere})`),pubArgs):Promise.resolve([]),
-  can(a,'users.write')?rows('SELECT * FROM profiles'):Promise.resolve([]),
-  can(a,'users.write')?rows('SELECT * FROM users'):rows(`SELECT id,name FROM users WHERE active=1 AND id IN(SELECT leader_id FROM groups${all?'':` WHERE id IN (${marks})`} UNION SELECT assistant_id FROM groups${all?'':` WHERE id IN (${marks})`})`,all?[]:[...g,...g]),
-  (can(a,'reports.write')||can(a,'reports.correct'))?rows('SELECT * FROM issues'+(all?'':` WHERE publisher_id IN (SELECT id FROM publishers${pWhere})`),pubArgs):Promise.resolve([]),
-  can(a,'audit')?rows('SELECT * FROM audit ORDER BY at DESC LIMIT 500'):Promise.resolve([]),can(a,'import')?rows('SELECT * FROM imports ORDER BY created_at DESC'):Promise.resolve([])
+  review&&(can(a,'reports.write')||can(a,'reports.correct'))?rows('SELECT * FROM corrections'+(all?'':` WHERE publisher_id IN (SELECT id FROM publishers${pWhere})`),pubArgs):Promise.resolve([]),
+  users&&can(a,'users.write')?rows('SELECT * FROM profiles'):Promise.resolve([]),
+  users&&can(a,'users.write')?rows('SELECT * FROM users'):rows(`SELECT id,name FROM users WHERE active=1 AND id IN(SELECT leader_id FROM groups${all?'':` WHERE id IN (${marks})`} UNION SELECT assistant_id FROM groups${all?'':` WHERE id IN (${marks})`})`,all?[]:[...g,...g]),
+  review&&(can(a,'reports.write')||can(a,'reports.correct'))?rows('SELECT * FROM issues'+(all?'':` WHERE publisher_id IN (SELECT id FROM publishers${pWhere})`),pubArgs):Promise.resolve([]),
+  (full||view==='audit')&&can(a,'audit')?rows('SELECT * FROM audit ORDER BY at DESC LIMIT 500'):Promise.resolve([]),(full||view==='import')&&can(a,'import')?rows('SELECT * FROM imports ORDER BY created_at DESC'):Promise.resolve([]),
+  (dashboard||masters)?rows('SELECT DISTINCT month FROM reports WHERE '+reportScope,scopeArgs):Promise.resolve([]),
+  !review&&(can(a,'reports.write')||can(a,'reports.correct'))?rows(
+   `SELECT (SELECT count(*) FROM corrections WHERE state='pending'${all?'':` AND publisher_id IN (SELECT id FROM publishers${pWhere})`})+
+     (SELECT count(*) FROM issues WHERE state='pending'${all?'':` AND publisher_id IN (SELECT id FROM publishers${pWhere})`}) AS pending`,
+   all?[]:[...pubArgs,...pubArgs]
+  ):Promise.resolve([])
  ]);
  if(can(a,'users.write')&&us.some(u=>u.credential_state==='error')){
   const failures=await rows("SELECT entity_id,after_json FROM audit WHERE entity='users' AND action=? ORDER BY at DESC LIMIT 500",['Error al preparar acceso']);
@@ -60,8 +121,10 @@ async function state(a:Row){
   const scrub=(value:any):any=>Array.isArray(value)?value.map(scrub):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,v])=>[key,key==='comment'?'':scrub(v)])):value;
   for(const r of reps)r.comment='';for(const item of is)item.details=json(scrub(parseJSON(item.details,{})));for(const item of logs){item.before_json=json(scrub(parseJSON(item.before_json,null)));item.after_json=json(scrub(parseJSON(item.after_json,null)));}
  }
- for(const p of pubs)for(const concept of HISTORY_CONCEPTS)p[concept.field]=valueAt(p,concept.id,currentMonth(),hs);
- return {actor:a,publishers:pubs,reports:reps,histories:hs,groups:gs,types,catalogs:cats,campaigns:cs,periods,corrections:requests,profiles:profs,users:us,issues:is,audit:logs,imports:imps};
+ const historiesByPerson=new Map<string,Row[]>();
+ for(const history of hs){const entries=historiesByPerson.get(history.publisher_id)||[];entries.push(history);historiesByPerson.set(history.publisher_id,entries);}
+ for(const p of pubs)for(const concept of HISTORY_CONCEPTS)p[concept.field]=valueAt(p,concept.id,currentMonth(),historiesByPerson.get(p.id)||[]);
+ return {pending_review:Number(pendingReview[0]?.pending??(requests.filter(r=>r.state==='pending').length+is.filter(r=>r.state==='pending').length)),workspace:view,report_year:dashboard?year:null,report_months:reportMonths.map(r=>r.month),actor:a,publishers:pubs,reports:reps,histories:hs,groups:gs,types,catalogs:cats,campaigns:cs,periods,corrections:requests,profiles:profs,users:us,issues:is,audit:logs,imports:imps};
 }
 const specs:Record<string,{table:string,permission:string,fields:string[]}>= {
  publisher:{table:'publishers',permission:'publishers.write',fields:['code','names','surnames','full_name','alias','gender','birth_date','baptized','baptism_date','condition','role','status','group_id','preaching_type_id','notes','historical_since']},
@@ -113,6 +176,8 @@ async function saveEntity(a:Row,entity:string,input:Row){
  if(entity==='publisher'){
   if(existing)await publisherScope(a,existing);if(values.group_id)requireScope(a,values.group_id);
   const start=input.effective_month||currentMonth();if(!validateMonth(start))throw new ApiError('Selecciona un mes de vigencia válido.');
+  if(!existing&&values.alias==null)values.alias=suggestAlias(values.surnames,values.names);
+  if(values.alias!==undefined){values.alias=String(values.alias??'').trim();if(!values.alias)throw new ApiError('El apodo es obligatorio.');}
   if(!existing){for(const key of ['code','names','surnames','full_name','alias','gender'])if(!String(values[key]||'').trim())throw new ApiError('Completa código, nombres, apellidos, nombre completo, apodo y género.');values.historical_since=start;}
   if(values.baptized===0)values.baptism_date=null;
   const hs=existing?await rows('SELECT * FROM histories WHERE publisher_id=?',[existing.id]):[];
@@ -183,6 +248,8 @@ async function saveReport(a:Row,b:Row){
  qs.push(auditStatement(a,cleared||b.reset?'Vaciar datos del informe':correction?'Corregir informe':b.submit?'Enviar informe':'Guardar borrador','reports',id,old,data,b.reason||'',!!old));const result=await database().batch(qs);if(!result[0].meta.changes)throw new ApiError('Conflicto de versión. Recarga el informe.',409);return {id};
 }
 async function mutation(a:Row,b:Row){
+ if(b.action==='family-save')return families.write(a,b.data);
+ if(b.action==='aliases-apply')return aliases(a,b);
  if(b.action==='save')return saveEntity(a,b.entity,b.data);
  if(b.action==='report')return saveReport(a,b.data);
  if(b.action==='assignment'){
@@ -209,9 +276,32 @@ async function mutation(a:Row,b:Row){
   requirePermission(a,'reports.correct');const table=b.entity==='correction'?'corrections':'issues',old=await one(`SELECT * FROM ${table} WHERE id=?`,[b.id]);if(!old)throw new ApiError('Incidencia no encontrada.');if(old.publisher_id){const p=await one('SELECT * FROM publishers WHERE id=?',[old.publisher_id]);requireScope(a,p!.group_id);}if(!String(b.reason||'').trim())throw new ApiError('Indica la solución aplicada.');await database().batch([statement(`UPDATE ${table} SET state='resolved',resolved_by=?,resolved_at=?,version=version+1 WHERE id=? AND version=?`,[a.id,now(),old.id,b.version]),auditStatement(a,'Resolver revisión',table,old.id,old,{state:'resolved'},b.reason,true)]);return{};
  }
  if(b.action==='export'){
-  requirePermission(a,b.ids.length>1?'pdf.bulk':'pdf.single');const data=await state(a);if(b.ids.some((id:string)=>!data.publishers.some(p=>p.id===id)))throw new ApiError('La selección contiene personas fuera de tu ámbito.',403);await auditStatement(a,'Exportar S-21','export',uid(),null,{ids:b.ids,years:b.years,cutoff:b.cutoff}).run();return{data};
+  if(!Array.isArray(b.ids)||!b.ids.length||b.ids.some((id:unknown)=>typeof id!=='string'))throw new ApiError('Selecciona los publicadores que deseas exportar.');
+  const ids=[...new Set<string>(b.ids)];
+  requirePermission(a,ids.length>1?'pdf.bulk':'pdf.single');
+  if(!validDate(b.cutoff))throw new ApiError('Selecciona una fecha de corte válida.');
+  const data=await state(a,b.mode?'review':'full');
+  const selected=new Set(ids);
+  const available=new Set(data.publishers.map(p=>p.id));
+  if(ids.some(id=>!available.has(id)))throw new ApiError('La selección contiene personas fuera de tu ámbito.',403);
+  if(b.mode){
+   data.publishers=data.publishers.filter(p=>selected.has(p.id));
+   data.histories=data.histories.filter(h=>selected.has(h.publisher_id));
+   data.reports=data.reports.filter(r=>selected.has(r.publisher_id));
+   data.issues=data.issues.filter(i=>selected.has(i.publisher_id));
+  }
+  const familyOrder=b.mode==='organized'?await families.asOf(a,b.cutoff,ids):[];
+  await auditStatement(a,'Exportar S-21','export',uid(),null,{ids,years:b.years,cutoff:b.cutoff}).run();
+  return {data:{...data,families:familyOrder}};
  }
- if(b.action==='backup'){requirePermission(a,'backup');return{backup:await state(a),format:'s21-monterrico-v1',createdAt:now()};}
+ if(b.action==='backup'){
+  requirePermission(a,'backup');
+  const backup:Row=await state(a);
+  if(can(a,'families.read'))backup.families=await families.list(a);
+  if(can(a,'families.history')&&can(a,'groups.all'))backup.family_revisions=await rows('SELECT * FROM family_revisions ORDER BY family_id,version');
+  if(can(a,'aliases.manage')&&can(a,'groups.all'))backup.alias_changes=await rows('SELECT * FROM alias_changes ORDER BY changed_at,id');
+  return {backup,format:'s21-monterrico-v2',createdAt:now()};
+ }
  throw new ApiError('Operación no reconocida.');
 }
 
@@ -221,7 +311,14 @@ async function importChunk(a:Row,b:Row){
  const job=await one('SELECT * FROM imports WHERE id=?',[b.job]);if(!job)throw new ApiError('Importación no encontrada.');
  if(b.action==='finish'){const summary={...parseJSON(job.summary,{}),state:'completed'};await database().batch([statement('UPDATE imports SET summary=? WHERE id=?',[json(summary),b.job]),auditStatement(a,'Finalizar importación','imports',b.job,null,summary)]);return{};}
  const fields=importFields[b.entity];if(!fields||!Array.isArray(b.rows)||b.rows.length>25)throw new ApiError('Lote de importación inválido.');
- const qs=[];for(const input of b.rows){const row={...input};if(b.entity==='publishers'){requireScope(a,row.group_id);if(!row.id||!row.code||!row.alias||!row.full_name)throw new ApiError('Publicador incompleto.');}
+ const qs=[];for(const input of b.rows){const row={...input};if(b.entity==='publishers'){
+   requireScope(a,row.group_id);
+   if(!row.id||!row.code||!row.full_name)throw new ApiError('Publicador incompleto.');
+   const existing=await one('SELECT alias FROM publishers WHERE code=?',[row.code]);
+   const proposal=proposeAlias(row);
+   row.alias=existing?.alias||(proposal.state==='automatic'?proposal.proposed:String(row.alias||'').trim()||suggestAlias(row.surnames,row.names));
+   if(!row.alias)throw new ApiError('El apodo es obligatorio.');
+  }
   if(b.entity==='reports'){if(!validateMonth(row.month)||row.month>lastClosedMonth()||!['draft','submitted','corrected'].includes(row.state))throw new ApiError('Solo puedes importar informes hasta el mes anterior al actual.');requireScope(a,row.group_id);row.updated_by=a.id;row.updated_at=now();}
   if(b.entity==='histories'){if(!validateMonth(row.start_month)||row.end_month&&(!validateMonth(row.end_month)||row.end_month<row.start_month))throw new ApiError('Vigencia inválida.');row.created_by=a.id;}
   if(b.entity==='issues')row.state='pending';
@@ -230,6 +327,6 @@ async function importChunk(a:Row,b:Row){
  qs.push(auditStatement(a,'Importar lote',b.entity,b.job,null,{count:b.rows.length,mode:'upsert'}));await database().batch(qs);return{count:b.rows.length};
 }
 
-return {actor,state,mutation,importChunk,defaults,one,rows,statement};
+return {actor,state,readFeature,mutation,importChunk,defaults,one,rows,statement};
 }
 

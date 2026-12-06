@@ -21,17 +21,68 @@ export function folderFor(p:Row,data:Row,cutoff:string,mode:string){
  if(!S21_FOLDERS.slice(0,6).includes(folder))throw Error(`Revisa el grupo de ${p.alias} antes de generar el envío al superintendente.`);
  return folder;
 }
-export function buildExportPlan(data:Row,ids:string[],cutoff:string,mode:string):Row[]{
+const alphabet = new Intl.Collator('es', {sensitivity:'base', numeric:true});
+function comparePeople(a:Row,b:Row) {
+ return alphabet.compare(a.person.alias,b.person.alias)
+  || alphabet.compare(a.person.code,b.person.code)
+  || String(a.person.id).localeCompare(String(b.person.id),'es');
+}
+function familyOrder(rows:Row[],families:Row[]) {
+ const links=new Map<string,{family:Row;role:string}>();
+ for(const family of families){
+  for(const member of family.members)links.set(member.publisher_id,{family,role:member.role});
+ }
+ const blocks=new Map<string,{key:string;rows:Row[]}>();
+ for(const row of rows){
+  const link=links.get(row.person.id);
+  const key=link?'family:'+link.family.id:'person:'+row.person.id;
+  const block=blocks.get(key)??{key:link?.family.name??row.person.alias,rows:[] as Row[]};
+  block.rows.push({...row,role:link?.role});
+  blocks.set(key,block);
+ }
+ const rank=(role:string)=>role==='father'?0:role==='mother'?1:2;
+ const childOrder=(a:Row,b:Row)=>alphabet.compare(
+  a.person.full_name||[a.person.surnames,a.person.names].filter(Boolean).join(' ')||a.person.alias,
+  b.person.full_name||[b.person.surnames,b.person.names].filter(Boolean).join(' ')||b.person.alias
+ )||comparePeople(a,b);
+ for(const block of blocks.values()){
+  if(block.rows.length===1)block.key=block.rows[0].person.alias;
+  else block.rows.sort((a,b)=>rank(a.role)-rank(b.role)||childOrder(a,b));
+ }
+ return [...blocks.values()].sort((a,b)=>alphabet.compare(a.key,b.key)||comparePeople(a.rows[0],b.rows[0]))
+  .flatMap(block=>block.rows);
+}
+export function buildExportPlan(data:Row,ids:string[],cutoff:string,mode:string,numbered=false):Row[]{
  const wanted=new Set(ids);
- const rows:Row[]=data.publishers.filter((p:Row)=>wanted.has(p.id)).map((person:Row)=>({person,folder:folderFor(person,data,cutoff,mode),base:safeFileName(person.alias)||person.code}));
- if(rows.length!==wanted.size)throw Error('Hay publicadores que ya no están disponibles. Actualiza la selección.');
- const order=(folder:string)=>mode==='organized'?S21_FOLDERS.indexOf(folder):0;
- rows.sort((a:Row,b:Row)=>order(a.folder)-order(b.folder)||a.folder.localeCompare(b.folder,'es')||a.base.localeCompare(b.base,'es')||a.person.code.localeCompare(b.person.code));
- const duplicates=new Map<string,number>(),used=new Set<string>();
+ const histories=new Map<string,Row[]>();
+ for(const history of data.histories){
+  const list=histories.get(history.publisher_id)??[];
+  list.push(history);
+  histories.set(history.publisher_id,list);
+ }
+ const rows:Row[]=data.publishers.filter((p:Row)=>wanted.has(p.id)).map((person:Row)=>({
+  person,folder:folderFor(person,{...data,histories:histories.get(person.id)??[],groups:data.groups},cutoff,mode),
+  base:safeFileName(person.alias)||person.code
+ }));
+ if(rows.length!==wanted.size||new Set(rows.map(r=>r.person.id)).size!==rows.length)throw Error('Hay publicadores que ya no están disponibles. Actualiza la selección.');
+ const ordered=mode==='organized'
+  ?S21_FOLDERS.flatMap(folder=>familyOrder(rows.filter(r=>r.folder===folder),data.families??[]))
+  :rows.sort((a,b)=>a.folder.localeCompare(b.folder,'es')||a.base.localeCompare(b.base,'es')||a.person.code.localeCompare(b.person.code));
+ const duplicates=new Map<string,number>(),used=new Set<string>(),counts=new Map<string,number>(),positions=new Map<string,number>();
  const key=(folder:string,name:string)=>`${folder}/${name}`.normalize('NFC').toLocaleLowerCase('es');
- for(const r of rows){const k=key(r.folder,r.base);duplicates.set(k,(duplicates.get(k)||0)+1);}
- return rows.map((r:Row)=>{
+ for(const r of ordered){
+  const k=key(r.folder,r.base);
+  duplicates.set(k,(duplicates.get(k)||0)+1);
+  counts.set(r.folder,(counts.get(r.folder)||0)+1);
+ }
+ return ordered.map(r=>{
   let name=duplicates.get(key(r.folder,r.base))!>1?`${r.base} - ${r.person.code}`:r.base;
+  if(numbered&&mode==='organized'){
+   const position=(positions.get(r.folder)??0)+1;
+   positions.set(r.folder,position);
+   const width=Math.max(3,String(counts.get(r.folder)).length);
+   name=`${String(position).padStart(width,'0')} - ${name}`;
+  }
   const candidate=name;let n=2;
   while(used.has(key(r.folder,name)))name=`${candidate} - ${n++}`;
   used.add(key(r.folder,name));

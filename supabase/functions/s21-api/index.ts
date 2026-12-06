@@ -38,17 +38,21 @@ Deno.serve(async(req:Request)=>{
   const sessions=await sql`SELECT created_at FROM auth.sessions WHERE id=${sessionId}::uuid AND user_id=${user.id}::uuid`;
   if(!sessions[0]?.created_at)return reply({error:'La sesión venció. Inicia sesión nuevamente.'},401);
   const identity:Identity={userId:user.id,email:user.email,displayName:user.email,sessionCreatedAt:new Date(sessions[0].created_at).toISOString(),authenticationMethod:sessionAuthentication(claims)};
-  const path=new URL(req.url).pathname.split('/').filter(Boolean).at(-1);
+  const requestUrl=new URL(req.url);
+  const path=requestUrl.pathname.split('/').filter(Boolean).at(-1);
   if(!['state','mutate','import','template','auth-status','credentials','password-change'].includes(path||''))return reply({error:'Recurso no encontrado.'},404);
   if((['state','template','auth-status'].includes(path!)&&req.method!=='GET')||(['mutate','import','credentials','password-change'].includes(path!)&&req.method!=='POST'))return reply({error:'Método no permitido.'},405);
   const text=req.method==='POST'?await req.text():'';
   if(text.length>(['credentials','password-change'].includes(path!)?8000:2_000_000))return reply({error:'El lote supera el tamaño permitido.'},413);
   const body=text?JSON.parse(text):{};
-  const credentialRun:CredentialRun=async fn=>await sql.begin(async tx=>{
-   await tx`SELECT pg_advisory_xact_lock(hashtextextended('s21:mutation',0))`;
+  const credentialRun:CredentialRun=async fn=>{
+   const result=await sql.begin(async tx=>{
+   await tx.unsafe("SELECT pg_advisory_xact_lock(hashtextextended('s21:mutation',0))");
    const db=createDatabase(async(q,args)=>{const r=await tx.unsafe(q,args);return {rows:Array.from(r),count:r.count};});
-   return await fn(createService(db,identity));
-  });
+   return {value:await fn(createService(db,identity))};
+   });
+   return result.value;
+  };
   const credentials=createCredentialService(credentialRun,{
    create:async(email,password)=>{const {data,error}=await adminAuth().createUser({email,...(password===undefined?{}:{password}),email_confirm:true});if(error)throw error;if(!data.user?.id)throw new Error('Auth no pudo crear la cuenta.');return data.user.id;},
    update:async(id,password)=>{const {error}=await adminAuth().updateUserById(id,{password});if(error)throw error;}
@@ -59,11 +63,11 @@ Deno.serve(async(req:Request)=>{
   const result=await sql.begin(async tx=>{
    // Serialize writes before reading versions, periods, profiles and historical scope.
    // No request-local identity is stored on the shared connection pool.
-   if(req.method==='POST')await tx`SELECT pg_advisory_xact_lock(hashtextextended('s21:mutation',0))`;
+   if(req.method==='POST')await tx.unsafe("SELECT pg_advisory_xact_lock(hashtextextended('s21:mutation',0))");
    const db=createDatabase(async(q,args)=>{const r=await tx.unsafe(q,args);return {rows:Array.from(r),count:r.count};});
    const service=createService(db,identity);
    const a=await service.actor();
-   if(path==='state')return await service.state(a);
+   if(path==='state')return await service.readFeature(a,requestUrl.searchParams);
    if(path==='mutate')return await service.mutation(a,body);
    if(path==='import')return await service.importChunk(a,body);
    if(!a.permissions.includes('pdf.single'))throw Object.assign(new Error('Tu perfil no permite exportar S-21.'),{status:403});

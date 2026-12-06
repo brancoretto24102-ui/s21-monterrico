@@ -1,3 +1,4 @@
+import {proposeAlias,suggestAlias} from '../supabase/functions/s21-api/aliases.ts';
 import {Row,currentMonth,previousMonth,DEFAULT_TYPES} from './domain';
 const txt=(v:any)=>v==null?'':String(v).trim();
 function date(v:any){if(v instanceof Date&&!Number.isNaN(v.getTime()))return v.toISOString().slice(0,10);if(typeof v==='string'){const s=v.trim(),m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(m)return `${m[3]}-${m[2]}-${m[1]}`;if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);}return null;}
@@ -14,7 +15,9 @@ export function prepareImport(sheets:Record<string,any[][]>,existing:Row={}){
  const oldP=new Map((existing.publishers||[]).map((p:Row)=>[p.code,p]));let exact=0,conflicts=0;
  const issue=(p:Row,kind:string,message:string,details:any,m:string|null=null)=>issues.push({id:`imp-${kind}-${p.id}-${m||'master'}`,publisher_id:p.id,month:m,kind,message,details:JSON.stringify(details),state:'pending'});
  for(const g of gs){const code=txt(g.CODIGO);if(used.has(code))throw new Error(`Código ${code} duplicado en GRUPOS.`);used.add(code);const d=all.get(code);if(!d)throw new Error(`El código ${code} de GRUPOS no existe en DATA.`);
-  const old=oldP.get(code) as Row|undefined;const p:Row={id:old?.id||`pub-${code}`,code,names:txt(d.NOMBRES),surnames:`${txt(d['APELLIDO MATERNO'])} ${txt(d['APELLIDO PATERNO'])}`.trim(),full_name:txt(d['APELLIDOS Y NOMBRES']),alias:txt(d.APODO)||txt(g['APELLIDOS Y NOMBRES']),gender:txt(d.GENERO),birth_date:date(d['FECHA NACIMIENTO']),baptized:txt(d.BAUSTIZADO)==='SI'?1:0,baptism_date:txt(d.BAUSTIZADO)==='SI'?date(d['FECHA BAUTISMO']):null,condition:txt(d.TIPO)==='UNGIDO'?'UNGIDO':'OO',role:role(d.CLASIFICACION),status:status(d.ESTADO),group_id:txt(g.GRUPO),preaching_type_id:type(d.PREDICACION),notes:old?.notes||'',historical_since:old?.historical_since||cut};pubs.push(p);
+  const old=oldP.get(code) as Row|undefined;const p:Row={id:old?.id||`pub-${code}`,code,names:txt(d.NOMBRES),surnames:`${txt(d['APELLIDO PATERNO'])} ${txt(d['APELLIDO MATERNO'])}`.trim(),full_name:txt(d['APELLIDOS Y NOMBRES']),alias:txt(d.APODO)||txt(g['APELLIDOS Y NOMBRES']),gender:txt(d.GENERO),birth_date:date(d['FECHA NACIMIENTO']),baptized:txt(d.BAUSTIZADO)==='SI'?1:0,baptism_date:txt(d.BAUSTIZADO)==='SI'?date(d['FECHA BAUTISMO']):null,condition:txt(d.TIPO)==='UNGIDO'?'UNGIDO':'OO',role:role(d.CLASIFICACION),status:status(d.ESTADO),group_id:txt(g.GRUPO),preaching_type_id:type(d.PREDICACION),notes:old?.notes||'',historical_since:old?.historical_since||cut};const proposal=proposeAlias(p);
+  p.alias=old?.alias||(proposal.state==='automatic'?proposal.proposed:p.alias||suggestAlias(p.surnames,p.names));
+  pubs.push(p);
   if(!p.alias||!p.full_name||!p.group_id)throw new Error(`El código ${code} tiene datos principales incompletos.`);
   if(status(g.ESTADO)!==p.status)issue(p,'estado','El estado de GRUPOS difiere de DATA.',{grupos:g.ESTADO,data:d.ESTADO});
   if(!p.birth_date||p.baptized&&!p.baptism_date)issue(p,'fecha','Hay fechas personales sin confirmar.',{nacimiento:d['FECHA NACIMIENTO'],bautismo:d['FECHA BAUTISMO']});

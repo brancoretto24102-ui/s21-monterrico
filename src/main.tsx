@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ArrowRight,Eye,EyeOff,LoaderCircle,LockKeyhole,Mail} from 'lucide-react';
 import type {Session} from '@supabase/supabase-js';
-import App from './app';
+const App=React.lazy(()=>import('./app'));
 import {InstallApp,registerMobileApp} from './install-app';
 import {baseUrl,supabase,apiRequest} from './api';
 import {ChangePassword} from './change-password';
@@ -24,11 +24,11 @@ function Main(){
   });
   return()=>{cancelled=true;subscription.unsubscribe();};
  },[]);
- useEffect(()=>{if(!session)return;let cancelled=false;setGate('checking');setGateError('');apiRequest('auth-status').then(result=>{if(!cancelled)setGate(result.must_change_password?(result.can_change_password?'change':'pending'):'ready');}).catch((e:any)=>{if(!cancelled){setGateError(e.message);setGate('error');}});return()=>{cancelled=true;};},[session?.user.id,check]);
+ useEffect(()=>{if(!session)return;let cancelled=false;setGate('checking');setGateError('');void import('./app').catch(()=>{});apiRequest('auth-status').then(result=>{if(!cancelled)setGate(result.must_change_password?(result.can_change_password?'change':'pending'):'ready');}).catch((e:any)=>{if(!cancelled){setGateError(e.message);setGate('error');}});return()=>{cancelled=true;};},[session?.user.id,check]);
  useEffect(()=>{const required=()=>{setGate('checking');setCheck(n=>n+1);};const expired=()=>{setError('Tu acceso fue actualizado o la sesión venció. Inicia sesión nuevamente.');supabase.auth.signOut({scope:'local'});};window.addEventListener('s21-password-required',required);window.addEventListener('s21-session-expired',expired);return()=>{window.removeEventListener('s21-password-required',required);window.removeEventListener('s21-session-expired',expired);};},[]);
  const finishChange=async(password:string)=>{const loginEmail=session?.user.email;await supabase.auth.signOut({scope:'local'});if(!loginEmail)return;const {error}=await supabase.auth.signInWithPassword({email:loginEmail,password});if(error)setError('La contraseña fue actualizada. Inicia sesión con tu nueva contraseña.');};
  if(session){
-  if(gate==='ready')return <App key={session.user.id}/>;
+  if(gate==='ready')return <React.Suspense fallback={<main className="loading-page"><LoaderCircle className="spin"/><p>Preparando tu espacio de trabajo…</p></main>}><App key={session.user.id}/></React.Suspense>;
   if(gate==='change')return <ChangePassword email={session.user.email||''} onChanged={finishChange}/>;
   return <main className="loading-page"><img src={`${baseUrl}favicon.svg`} width="60" alt="S-21"/><h2>{gate==='checking'?'Verificando tu acceso':gate==='pending'?'Acceso pendiente de completar':'No se pudo verificar el acceso'}</h2>{gate==='checking'?<LoaderCircle className="spin"/>:<><p>{gateError||'El administrador debe completar tu acceso desde Usuarios y perfiles → Crear acceso.'}</p><button className="button" onClick={()=>setCheck(n=>n+1)}>Reintentar</button><button className="button" onClick={()=>supabase.auth.signOut({scope:'local'})}>Cerrar sesión</button></>}</main>;
  }
