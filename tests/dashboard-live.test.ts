@@ -59,5 +59,12 @@ const old=refresh(),newer=refresh();pending[1].resolve({saved:2});assert.equal(a
 assert.deepEqual(accepted,[{saved:2}],'A late old response cannot replace progress loaded after a new save.');
 const oldError=refresh(),latest=refresh();pending[3].resolve({saved:3});await latest;pending[2].reject(new Error('Obsolete failure'));await oldError;assert.equal(errors.length,0);
 const failure=refresh();pending[4].reject(new Error('Current failure'));assert.equal(await failure,false);assert.equal(errors.length,1);
+const slow=refresh(),started=pending.length;
+assert.equal(await refresh(true),false);assert.equal(await refresh(true),false);
+assert.equal(pending.length,started,'Background ticks do not supersede a slow pending read forever.');
+pending[5].resolve({saved:4});assert.equal(await slow,true);
+assert.deepEqual(accepted.at(-1),{saved:4});
+const background=refresh(true),afterSave=refresh();pending[7].resolve({saved:6});await afterSave;
+pending[6].resolve({saved:5});await background;assert.deepEqual(accepted.at(-1),{saved:6},'A save still forces fresh state after an older background request.');
 await pg.close();
 console.log('PASS: saved draft progress, open periods, editing, submission, withdrawal, matching dashboard summaries, filters, conflicts, prior-month boundary and refresh races.');
