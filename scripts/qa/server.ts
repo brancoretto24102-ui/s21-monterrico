@@ -3,6 +3,7 @@ import {readFileSync,readdirSync,existsSync,statSync} from 'node:fs';
 import {resolve,extname} from 'node:path';
 import {PGlite} from '@electric-sql/pglite';
 import {createDatabase} from '../../supabase/functions/s21-api/database.ts';
+import {generateTemporaryPassword} from '../../supabase/functions/s21-api/credentials.ts';
 import {createService} from '../../supabase/functions/s21-api/service.ts';
 const baseline=resolve(import.meta.dirname,process.env.S21_BASELINE_DIR||'../../../s21-baseline');
 const {createService:createOld}=await import(baseline+'/supabase/functions/s21-api/service.ts');
@@ -33,7 +34,7 @@ for(let n=1;n<=133;n++){
  const id='synthetic-'+n;
  const surname=['Zeta','Arias','Cano','Cano','Del Valle','Acosta'][(n-1)%6];
  await service.statement("INSERT INTO publishers(id,code,names,surnames,full_name,alias,gender,group_id,preaching_type_id,status,historical_since) VALUES(?,?,?,?,?,?,'MASCULINO',?,?,'ACTIVO','2024-01')",[
-  id,String(n).padStart(3,'0'),names[(n-1)%6],surname,surname+' '+names[(n-1)%6],surname+' '+names[(n-1)%6]+' '+String(n).padStart(3,'0'),
+  id,String(n).padStart(3,'0'),names[(n-1)%6]+' '+String(n).padStart(3,'0'),surname,surname+' '+names[(n-1)%6]+' '+String(n).padStart(3,'0'),surname+' '+names[(n-1)%6]+' '+String(n).padStart(3,'0'),
   'G'+(Math.floor((n-1)/20)%6+1),n%9===0?'PR':'PUB'
  ]).run();
  for(const [kind,value] of [['group','G'+(Math.floor((n-1)/20)%6+1)],['status','ACTIVO'],['preaching',n%9===0?'PR':'PUB'],['role','HERMANO'],['condition','OO']]){
@@ -78,6 +79,7 @@ for(const [port,version] of [[4173,'new'],[4174,'old']]){
     const a=await s.actor();const path=url.pathname.split('/').at(-1);
     if(path==='auth-status')value={must_change_password:false,can_change_password:true};
     else if(path==='template')value=assets;
+    else if(path==='credentials')value={temporary_password:generateTemporaryPassword(),must_change_password:true,provider_access:false};
     else if(path==='state')value=s.readFeature?await s.readFeature(a,url.searchParams):await s.state(a);
     else if(path==='mutate'||path==='import'){
      let text='';for await(const chunk of req)text+=chunk.toString();

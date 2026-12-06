@@ -19,7 +19,7 @@ export function filterPublishers(people:Row[],histories:Row[],filters:PublisherF
   if(filters.group&&group!==filters.group||filters.type&&type!==filters.type||filters.person&&person.id!==filters.person)return false;
   if(filters.operationalOnly&&!['ACTIVO','INACTIVO'].includes(status))return false;
   if(filters.status&&filters.status!=='all'&&(filters.status==='operational'?!['ACTIVO','INACTIVO'].includes(status):status!==filters.status))return false;
-  const text=searchable([person.alias,person.full_name,person.code].filter(Boolean).join(' '));
+  const text=searchable([person.alias,person.full_name,person.legacy_alias,person.legacy_code,person.code].filter(Boolean).join(' '));
   return terms.every(term=>text.includes(term));
  }).sort((a,b)=>String(a.alias||'').localeCompare(String(b.alias||''),'es'));
 }

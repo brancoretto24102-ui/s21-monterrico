@@ -8,14 +8,21 @@ import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),JSZip=require('jszip'),{PDFDocument}=require('pdf-lib');
 const month=lastClosedMonth(),year=serviceYear(month),a=await service.actor();
+async function inactiveAnchor(id,at){
+ await service.statement("DELETE FROM histories WHERE publisher_id=? AND kind='status'",[id]).run();
+ await service.statement("DELETE FROM s21.status_engine_checkpoints WHERE publisher_id=?",[id]).run();
+ await service.statement("INSERT INTO histories(id,publisher_id,kind,value,start_month,end_month,origin,created_by) VALUES(?,?,'status','ACTIVO','2024-01',?,'synthetic','qa')",[id+'-active',id,previousMonth(at)]).run();
+ await service.statement("INSERT INTO histories(id,publisher_id,kind,value,start_month,origin,created_by) VALUES(?,?,'status','INACTIVO',?,'synthetic','qa')",[id+'-inactive',id,at]).run();
+ await service.statement("UPDATE publishers SET status='INACTIVO' WHERE id=?",[id]).run();
+}
 await service.statement("UPDATE reports SET state='draft' WHERE publisher_id='synthetic-2' AND month=?",[month]).run();
 await service.statement("DELETE FROM reports WHERE publisher_id='synthetic-3' AND month=?",[month]).run();
 await service.statement("UPDATE reports SET participation='NO',courses=0 WHERE publisher_id='synthetic-4' AND month>=?",[previousMonth(month)]).run();
-await service.mutation(a,{action:'assignment',data:{publisher_id:'synthetic-4',kind:'status',value:'INACTIVO',start_month:previousMonth(month),notes:'Synthetic inactivity anchor'}});
+await inactiveAnchor('synthetic-4',previousMonth(month));
 await service.mutation(a,{action:'assignment',data:{publisher_id:'synthetic-5',kind:'status',value:'EXPULSADO',start_month:month,notes:'Synthetic protected state'}});
 await service.statement("INSERT INTO reports(id,publisher_id,month,group_id,type_id,participation,state,quality,updated_by,updated_at) VALUES('qa-old-participation','synthetic-6','2024-03','G1','PUB','SI','submitted','[]','qa','2024-04-01')").run();
 await service.statement("UPDATE reports SET participation='NO',courses=0 WHERE publisher_id='synthetic-6' AND month>'2024-03'").run();
-await service.mutation(a,{action:'assignment',data:{publisher_id:'synthetic-6',kind:'status',value:'INACTIVO',start_month:'2024-04',notes:'Synthetic historical inactive'}});
+await inactiveAnchor('synthetic-6','2024-04');
 let start=month;for(let i=0;i<4;i++)start=previousMonth(start);
 await service.statement("UPDATE reports SET participation='NO',courses=0 WHERE publisher_id='synthetic-7' AND month>=?",[start]).run();
 

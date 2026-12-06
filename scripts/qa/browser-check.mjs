@@ -102,6 +102,7 @@ await page.getByRole('button',{name:'Publicadores',exact:true}).click();
 await page.getByRole('button',{name:'Nuevo publicador',exact:true}).waitFor();
 await page.getByLabel('Buscar publicadores',{exact:true}).fill('Zeta Carlos 001');
 await page.locator('button.person').filter({hasText:'Zeta Carlos 001'}).first().click();
+await page.getByRole('button',{name:'Datos principales',exact:true}).click();
 await page.getByText('Información familiar',{exact:true}).waitFor();
 await page.getByText('Familia sintética Zeta · Padre',{exact:true}).waitFor();
 await page.getByLabel('Cerrar ventana',{exact:true}).click();

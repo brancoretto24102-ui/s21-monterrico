@@ -3,10 +3,12 @@ import fs from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
 import {createDatabase} from '../supabase/functions/s21-api/database.ts';
 import {createService,type Identity} from '../supabase/functions/s21-api/service.ts';
-import {createCredentialService,TEMP_PASSWORD,type AuthAdmin,type CredentialRun} from '../supabase/functions/s21-api/credentials.ts';
+import {createCredentialService,generateTemporaryPassword,type AuthAdmin,type CredentialRun} from '../supabase/functions/s21-api/credentials.ts';
 import {passwordChecks,validateNewPassword} from '../supabase/functions/s21-api/password-policy.ts';
 
-for(const value of ['1234567890','ABC1!A','abc1!a','Abcdef!','Abc123','Ab1!'])assert(validateNewPassword(value,value));
+const TEMP_PASSWORD=generateTemporaryPassword();
+const generatedSecrets=[generateTemporaryPassword(),generateTemporaryPassword()];assert.notEqual(generatedSecrets[0],generatedSecrets[1]);assert(generatedSecrets.every(p=>p.length===52&&!validateNewPassword(p,p)));
+for(const value of ['0000000000','ABC1!A','abc1!a','Abcdef!','Abc123','Ab1!'])assert(validateNewPassword(value,value));
 assert.equal(validateNewPassword('Ab1!xy','Ab1!xy'),'');assert(validateNewPassword('Ab1!xy','Ab1!xz'));assert.equal(passwordChecks('Áb1!xy').filter(c=>c.valid).length,5);
 const incomplete=validateNewPassword('abc','xyz');for(const expected of ['6 caracteres','mayúscula','número','carácter especial','! @ # $','coincidir'])assert(incomplete.includes(expected),expected);
 assert(!passwordChecks('Abc123 ').find(c=>c.id==='special')!.valid);assert(validateNewPassword('Abc123','').includes('Repite la nueva contraseña'));
@@ -19,22 +21,22 @@ const owner:Identity={userId:'owner-auth',email:'owner@example.test',displayName
 await service(owner).defaults();
 await pg.query('INSERT INTO auth.users(id,email) VALUES($1,$2)',['owner-auth',owner.email]);
 await service(owner).statement('INSERT INTO users(id,subject,email,name,profile_id) VALUES(?,?,?,?,?)',['owner','owner-auth',owner.email,'Administrador','admin']).run();
-let now='2026-11-16T14:00:00.000Z',failNext=false,strictPolicy=false;const passwords=new Map<string,string>(),calls:string[]=[];
-const checkProviderPolicy=(password?:string)=>{if(strictPolicy&&password!==undefined&&(password.length<12||!/[A-Z]/.test(password)||!/[a-z]/.test(password)||!/[0-9]/.test(password)||!/[!@#$%]/.test(password)))throw Object.assign(Error('Password should be at least 12 characters. Password should contain at least one character of each required class.'),{code:'weak_password'});};
+let now='2026-11-16T14:00:00.000Z',failNext=false,strictPolicy=false,minimumLength=12;const passwords=new Map<string,string>(),calls:string[]=[];
+const checkProviderPolicy=(password?:string)=>{if(strictPolicy&&password!==undefined&&(password.length<minimumLength||!/[A-Z]/.test(password)||!/[a-z]/.test(password)||!/[0-9]/.test(password)||!/[!@#$%]/.test(password)))throw Object.assign(Error(`Password should be at least ${minimumLength} characters. Password should contain at least one character of each required class.`),{code:'weak_password'});};
 const auth:AuthAdmin={
  create:async(email,password)=>{checkProviderPolicy(password);if(failNext){failNext=false;throw Error('Auth test failure');}const id=crypto.randomUUID();await pg.query('INSERT INTO auth.users(id,email) VALUES($1,$2)',[id,email]);if(password!==undefined)passwords.set(id,password);calls.push(password===undefined?'create-external':'create');return id;},
  update:async(id,password)=>{checkProviderPolicy(password);if(failNext){failNext=false;throw Error('Auth test failure');}passwords.set(id,password);calls.push('update');}
 };
-const credentials=(who:Identity)=>{const run:CredentialRun=async fn=>await pg.transaction(tx=>fn(service(who,tx)));return createCredentialService(run,auth,()=>now);};
+const credentials=(who:Identity)=>{const run:CredentialRun=async fn=>await pg.transaction(tx=>fn(service(who,tx)));return createCredentialService(run,auth,()=>now,()=>TEMP_PASSWORD);};
 const save=async(data:any)=>pg.transaction(async tx=>{const s=service(owner,tx);const result=await s.mutation(await s.actor(),{action:'save',entity:'user',data});assert('id' in result);return {id:String(result.id)};});
 const created=await save({email:'new@example.test',name:'Usuario nuevo',profile_id:'encargado',groups_json:'["G1"]',active:1,must_change_password:0,credential_state:'ready'});
 let user=await service(owner).one('SELECT * FROM users WHERE id=?',[created.id]);assert.equal(user!.must_change_password,1);assert.equal(user!.credential_state,'pending');
-await credentials(owner).manage('provision',created.id,user!.version);
+const firstAccess=await credentials(owner).manage('provision',created.id,user!.version);assert('temporary_password' in firstAccess);assert.equal(firstAccess.temporary_password,TEMP_PASSWORD);
 user=await service(owner).one('SELECT * FROM users WHERE id=?',[created.id]);assert.equal(passwords.get(user!.subject),TEMP_PASSWORD);assert.equal(user!.credential_state,'ready');
 const fresh:Identity={userId:user!.subject,email:user!.email,displayName:'Nuevo',sessionCreatedAt:'2026-11-16T14:00:01Z'};
 assert.equal((await credentials(fresh).status()).must_change_password,true);
 await assert.rejects(()=>service(fresh).actor(),(e:any)=>e.status===423);
-const beforeInvalid=calls.length;for(const pass of ['1234567890','Abc123','Ab1!'])await assert.rejects(()=>credentials(fresh).change(pass,pass),/contraseña/);assert.equal(calls.length,beforeInvalid);
+const beforeInvalid=calls.length;for(const pass of ['0000000000','Abc123','Ab1!'])await assert.rejects(()=>credentials(fresh).change(pass,pass),/contraseña/);assert.equal(calls.length,beforeInvalid);
 await assert.rejects(()=>credentials(fresh).change('Ab1!xy','Ab1!xz'),/coincidir/);
 now='2026-11-16T14:01:00.000Z';await credentials(fresh).change('Ab1!xy','Ab1!xy');
 assert.equal(passwords.get(fresh.userId),'Ab1!xy');await assert.rejects(()=>service(fresh).actor(),(e:any)=>e.status===401);
@@ -82,12 +84,12 @@ await service(owner).statement('INSERT INTO profiles(id,name,permissions) VALUES
 await service(owner).statement('INSERT INTO users(id,subject,email,name,profile_id) VALUES(?,?,?,?,?)',['operator','operator-auth','operator@example.test','Operador','access-manager']).run();
 await assert.rejects(()=>credentials({userId:'operator-auth',email:'operator@example.test',displayName:'Operador'}).remove('owner',1),/al menos un administrador/);
 const logs=JSON.stringify(await service(owner).rows('SELECT * FROM audit'));assert(!logs.includes('Ab1!xy')&&!logs.includes('Nueva2!')&&!logs.includes(TEMP_PASSWORD));
-// Reproduce the hosted policy that rejected the initial numeric password.
-strictPolicy=true;
+// A stricter provider policy can still reject a configured secret; provider recovery is preserved.
+strictPolicy=true;minimumLength=60;
 const external=await save({email:'external@example.test',name:'Ingreso externo',profile_id:'encargado',groups_json:'["G1"]',active:1});
-await assert.rejects(()=>credentials(owner).manage('provision',external.id,1),(e:any)=>e.code==='AUTH_PASSWORD_POLICY'&&e.message.includes('12'));
+await assert.rejects(()=>credentials(owner).manage('provision',external.id,1),(e:any)=>e.code==='AUTH_PASSWORD_POLICY'&&e.message.includes('60'));
 let externalUser=(await service(owner).one('SELECT * FROM users WHERE id=?',[external.id]))!;assert.equal(externalUser.credential_state,'error');
-const errorState=await service(owner).state(await service(owner).actor());assert(errorState.users.find(u=>u.id===external.id)!.access_error.includes('mínimo 12'));
+const errorState=await service(owner).state(await service(owner).actor());assert(errorState.users.find(u=>u.id===external.id)!.access_error.includes('mínimo 60'));
 const providerAccess=await credentials(owner).manage('provision-provider',external.id,externalUser.version);assert.equal(providerAccess.provider_access,true);
 externalUser=(await service(owner).one('SELECT * FROM users WHERE id=?',[external.id]))!;assert.equal(externalUser.credential_state,'ready');assert.equal(externalUser.must_change_password,0);assert(!passwords.has(externalUser.subject));assert.equal(calls.at(-1),'create-external');
 const oauthIdentity:Identity={userId:externalUser.subject,email:externalUser.email,displayName:'Externo',sessionCreatedAt:'2026-11-16T14:04:00Z',authenticationMethod:'oauth'};

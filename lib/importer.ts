@@ -12,17 +12,17 @@ export function prepareImport(sheets:Record<string,any[][]>,existing:Row={}){
  for(const s of ['DATA','GRUPOS','HORAS'])if(!sheets[s]?.length)throw new Error(`Falta la hoja ${s}.`);
  const gs=toRows(sheets.GRUPOS),ds=toRows(sheets.DATA),hrs=toRows(sheets.HORAS);
  const all=new Map(ds.map(r=>[txt(r.CODIGO),r]));const used=new Set<string>(),pubs:Row[]=[],reports:Row[]=[],histories:Row[]=[],issues:Row[]=[],groups:Row[]=[],cut=currentMonth();
- const oldP=new Map((existing.publishers||[]).map((p:Row)=>[p.code,p]));let exact=0,conflicts=0;
+ const oldP=new Map<string,Row>((existing.publishers||[]).flatMap((p:Row)=>[[p.code,p],[p.legacy_code||p.code,p]] as [string,Row][]));let exact=0,conflicts=0;
  const issue=(p:Row,kind:string,message:string,details:any,m:string|null=null)=>issues.push({id:`imp-${kind}-${p.id}-${m||'master'}`,publisher_id:p.id,month:m,kind,message,details:JSON.stringify(details),state:'pending'});
  for(const g of gs){const code=txt(g.CODIGO);if(used.has(code))throw new Error(`Código ${code} duplicado en GRUPOS.`);used.add(code);const d=all.get(code);if(!d)throw new Error(`El código ${code} de GRUPOS no existe en DATA.`);
-  const old=oldP.get(code) as Row|undefined;const p:Row={id:old?.id||`pub-${code}`,code,names:txt(d.NOMBRES),surnames:`${txt(d['APELLIDO PATERNO'])} ${txt(d['APELLIDO MATERNO'])}`.trim(),full_name:txt(d['APELLIDOS Y NOMBRES']),alias:txt(d.APODO)||txt(g['APELLIDOS Y NOMBRES']),gender:txt(d.GENERO),birth_date:date(d['FECHA NACIMIENTO']),baptized:txt(d.BAUSTIZADO)==='SI'?1:0,baptism_date:txt(d.BAUSTIZADO)==='SI'?date(d['FECHA BAUTISMO']):null,condition:txt(d.TIPO)==='UNGIDO'?'UNGIDO':'OO',role:role(d.CLASIFICACION),status:status(d.ESTADO),group_id:txt(g.GRUPO),preaching_type_id:type(d.PREDICACION),notes:old?.notes||'',historical_since:old?.historical_since||cut};const proposal=proposeAlias(p);
-  p.alias=old?.alias||(proposal.state==='automatic'?proposal.proposed:p.alias||suggestAlias(p.surnames,p.names));
+  const old=oldP.get(code) as Row|undefined;const p:Row={id:old?.id||`pub-${code}`,code:old?.code||code,legacy_code:code,legacy_alias:old?.legacy_alias||old?.alias||txt(d.APODO),paternal_surname:txt(d['APELLIDO PATERNO']),maternal_surname:txt(d['APELLIDO MATERNO']),deaf:old?.deaf||0,names:txt(d.NOMBRES),surnames:`${txt(d['APELLIDO PATERNO'])} ${txt(d['APELLIDO MATERNO'])}`.trim(),full_name:txt(d['APELLIDOS Y NOMBRES']),alias:txt(d.APODO)||txt(g['APELLIDOS Y NOMBRES']),gender:txt(d.GENERO),birth_date:date(d['FECHA NACIMIENTO']),baptized:txt(d.BAUSTIZADO)==='SI'?1:0,baptism_date:txt(d.BAUSTIZADO)==='SI'?date(d['FECHA BAUTISMO']):null,condition:txt(d.TIPO)==='UNGIDO'?'UNGIDO':'OO',role:role(d.CLASIFICACION),status:status(d.ESTADO),group_id:txt(g.GRUPO),preaching_type_id:type(d.PREDICACION),notes:old?.notes||'',historical_since:old?.historical_since||cut};const proposal=proposeAlias(p);
+  p.full_name=[p.surnames,p.names].filter(Boolean).join(' ');p.alias=p.full_name;
   pubs.push(p);
   if(!p.alias||!p.full_name||!p.group_id)throw new Error(`El código ${code} tiene datos principales incompletos.`);
   if(status(g.ESTADO)!==p.status)issue(p,'estado','El estado de GRUPOS difiere de DATA.',{grupos:g.ESTADO,data:d.ESTADO});
   if(!p.birth_date||p.baptized&&!p.baptism_date)issue(p,'fecha','Hay fechas personales sin confirmar.',{nacimiento:d['FECHA NACIMIENTO'],bautismo:d['FECHA BAUTISMO']});
  }
- const byCode=new Map(pubs.map(p=>[p.code,p])),byMonth=new Map<string,Row[]>();
+ const byCode=new Map(pubs.map(p=>[p.legacy_code||p.code,p])),byMonth=new Map<string,Row[]>();
  for(const r of hrs){const p=byCode.get(txt(r.CODIGO));if(!p)continue;const m=month(r.MES);if(!m)throw new Error(`Fecha de informe inválida para ${p.alias}.`);if(m>cut)throw new Error(`El archivo contiene un informe futuro: ${p.alias}, ${m}.`);
   const ty=type(r.Priv);if(!DEFAULT_TYPES.some(t=>t.id===ty))throw new Error(`Tipo ${ty} no reconocido para ${p.alias}.`);
   const participation=txt(r['PARTICIPACIÓN']).toUpperCase();if(!['SI','NO'].includes(participation))throw new Error(`Participación inválida para ${p.alias}, ${m}.`);

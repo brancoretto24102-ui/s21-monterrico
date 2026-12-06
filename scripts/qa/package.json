@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --experimental-strip-types browser-check.mjs",
     "perf": "node --experimental-strip-types performance.mjs",
-    "test:v21": "node --experimental-strip-types v21-browser-check.mjs"
+    "test:v21": "node --experimental-strip-types v21-browser-check.mjs",
+    "test:v22": "node --experimental-strip-types v22-browser-check.mjs"
   },
   "dependencies": {
     "@sparticuz/chromium": "158.0.0",

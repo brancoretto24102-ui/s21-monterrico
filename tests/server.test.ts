@@ -29,7 +29,7 @@ await assert.rejects(()=>run(leader,{action:'report',data:{publisher_id:'P2',mon
 await assert.rejects(()=>run(leader,{action:'report',data:{publisher_id:'P1',month:'2026-01',participation:'SI',hours:2,courses:1,submit:true}}),/horas/i);
 await run(leader,{action:'report',data:{publisher_id:'P1',month:'2026-01',participation:'SI',courses:1,comment:"Comentario ' con ? y ; SELECT, no SQL",submit:true}});
 let report=(await service.rows('SELECT * FROM reports'))[0];assert.equal(report.version,1);assert.equal(report.hours,null);
-await assert.rejects(()=>run(leader,{action:'report',data:{...report,comment:'Edición sin permiso',submit:true}}),/no permite/);
+await assert.rejects(()=>run(leader,{action:'report',data:{...report,comment:'Corrección sin motivo',submit:true}}),/motivo/);
 await assert.rejects(()=>run(identity,{action:'report',data:{...report,comment:'Corrección sin motivo',submit:true}}),/motivo/);
 await run(identity,{action:'report',data:{...report,comment:'Corregido',reason:'Ajuste de prueba',submit:true}});
 await assert.rejects(()=>run(identity,{action:'report',data:{...report,comment:'Versión anterior',reason:'Conflicto',submit:true}}),/actualizó/);
@@ -47,7 +47,7 @@ await assert.rejects(()=>service.statement('INSERT INTO histories(id,publisher_i
 await assert.rejects(()=>run(leader,{action:'export',ids:['P2'],years:[2026,2027],cutoff:'2026-11-16'}),/fuera/);
 const p=await service.one('SELECT * FROM publishers WHERE id=?',['P1']);
 await assert.rejects(()=>save('publisher',{...p,alias:'Fallo concurrente',version:0}),/Otro usuario/);
-assert.equal((await service.one('SELECT * FROM publishers WHERE id=?',['P1']))!.alias,'P1');
+assert.equal((await service.one('SELECT * FROM publishers WHERE id=?',['P1']))!.alias,'Sintética Prueba');
 await save('profile',{id:'restricted',name:'Sin comentarios',permissions:JSON.stringify(['dashboard','groups.all','masters.read'])});
 await service.statement('INSERT INTO users(id,subject,email,name,profile_id) VALUES(?,?,?,?,?)',['restricted-user','restricted-auth','restricted@example.test','Consulta limitada','restricted']).run();
 const rs=createService(db,{userId:'restricted-auth',email:'restricted@example.test',displayName:'Consulta'});
