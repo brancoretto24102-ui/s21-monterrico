@@ -1,0 +1,14 @@
+{
+  "name": "s21-v2-browser-qa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-strip-types browser-check.mjs",
+    "perf": "node --experimental-strip-types performance.mjs"
+  },
+  "dependencies": {
+    "@sparticuz/chromium": "158.0.0",
+    "playwright-core": "1.65.2"
+  }
+}

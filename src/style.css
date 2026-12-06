@@ -129,3 +129,4 @@
 .publisher-history-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:1rem;padding:1rem 1.25rem;margin-bottom:1rem}.publisher-history-bar .field{min-width:150px}.publisher-history-bar>span{padding-bottom:.7rem}@media(max-width:600px){.publisher-history-bar .field{flex:1;min-width:130px}}
 
 .family-editor fieldset{border:0;margin:0;padding:0;min-width:0}.family-editor .list-toolbar{flex-wrap:wrap;gap:12px}.family-editor .list-toolbar .publisher-filter{flex:1;min-width:180px}.family-editor .list-toolbar select{max-width:100%}
+.family-child-options{max-height:240px;overflow:auto;margin:16px 0}.family-child-options label{align-items:center}.family-child-options small{color:var(--muted)}

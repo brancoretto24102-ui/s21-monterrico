@@ -1,0 +1,622 @@
+{
+  "method": {
+    "browser": "158.0.8127.0",
+    "desktopViewport": [
+      1440,
+      1000
+    ],
+    "mobileViewport": [
+      390,
+      844
+    ],
+    "mobileCpuRate": 4,
+    "network": "loopback sin demora añadida",
+    "database": "PostgreSQL PGlite con datos ficticios, 133 publicadores y 3591 informes",
+    "auth": "respuesta de autenticación simulada",
+    "readiness": "MutationObserver del DOM, navegación después de cargar los tres gráficos",
+    "repetitions": 7,
+    "warmup": 1
+  },
+  "summary": [
+    {
+      "version": "old",
+      "mobile": false,
+      "runs": 7,
+      "loginReady": {
+        "median": 85.33552599999894,
+        "p95": 97.70549599999504
+      },
+      "dashboardAfterLogin": {
+        "median": 501.80000000004657,
+        "p95": 551.4000000001397
+      },
+      "firstUseful": {
+        "median": 624.8999999999069,
+        "p95": 685.7000000001863
+      },
+      "publishers": {
+        "median": 17.399999999906868,
+        "p95": 19
+      },
+      "dashboard": {
+        "median": 227.69999999995343,
+        "p95": 266.80000000004657
+      },
+      "requests": {
+        "median": 2,
+        "p95": 2
+      },
+      "heap": {
+        "median": 16100000,
+        "p95": 16100000
+      }
+    },
+    {
+      "version": "new",
+      "mobile": false,
+      "runs": 7,
+      "loginReady": {
+        "median": 68.3447210000013,
+        "p95": 68.98831699999573
+      },
+      "dashboardAfterLogin": {
+        "median": 413.19999999995343,
+        "p95": 461.5
+      },
+      "firstUseful": {
+        "median": 525.8000000000466,
+        "p95": 571.3999999999069
+      },
+      "publishers": {
+        "median": 12.199999999953434,
+        "p95": 14.099999999860302
+      },
+      "dashboard": {
+        "median": 18.699999999953434,
+        "p95": 20.600000000093132
+      },
+      "requests": {
+        "median": 2,
+        "p95": 2
+      },
+      "heap": {
+        "median": 12700000,
+        "p95": 13400000
+      }
+    },
+    {
+      "version": "old",
+      "mobile": true,
+      "runs": 7,
+      "loginReady": {
+        "median": 275.3496060000034,
+        "p95": 349.4147789999988
+      },
+      "dashboardAfterLogin": {
+        "median": 1381.9000000001397,
+        "p95": 1695.8000000000466
+      },
+      "firstUseful": {
+        "median": 1805.5999999998603,
+        "p95": 2123.4000000001397
+      },
+      "publishers": {
+        "median": 88.5,
+        "p95": 141.80000000004657
+      },
+      "dashboard": {
+        "median": 986.5999999998603,
+        "p95": 1794.3999999999069
+      },
+      "requests": {
+        "median": 2,
+        "p95": 2
+      },
+      "heap": {
+        "median": 16100000,
+        "p95": 16100000
+      }
+    },
+    {
+      "version": "new",
+      "mobile": true,
+      "runs": 7,
+      "loginReady": {
+        "median": 220.0343750000029,
+        "p95": 239.87778900000558
+      },
+      "dashboardAfterLogin": {
+        "median": 562.1000000000931,
+        "p95": 660.5
+      },
+      "firstUseful": {
+        "median": 900.4000000001397,
+        "p95": 1004.3999999999069
+      },
+      "publishers": {
+        "median": 57.0999999998603,
+        "p95": 70.4000000001397
+      },
+      "dashboard": {
+        "median": 102,
+        "p95": 129.5999999998603
+      },
+      "requests": {
+        "median": 2,
+        "p95": 2
+      },
+      "heap": {
+        "median": 12700000,
+        "p95": 12700000
+      }
+    }
+  ],
+  "api": [
+    {
+      "version": "old",
+      "runs": 31,
+      "medianMs": 118.90466300000116,
+      "p95Ms": 170.4979919999896,
+      "medianBytes": 1904592,
+      "medianQueries": 17
+    },
+    {
+      "version": "new",
+      "runs": 31,
+      "medianMs": 50.53645400000096,
+      "p95Ms": 96.73842499999955,
+      "medianBytes": 369044,
+      "medianQueries": 14
+    }
+  ],
+  "observations": [
+    {
+      "version": "old",
+      "mobile": false,
+      "run": 0,
+      "loginReady": 160.72705199999837,
+      "initialJs": null,
+      "dashboardAfterLogin": 595.3999999999069,
+      "firstUseful": 880.5999999998603,
+      "publishers": 26,
+      "dashboard": 261.19999999995343,
+      "requests": 2,
+      "heap": 16100000,
+      "errors": []
+    },
+    {
+      "version": "new",
+      "mobile": false,
+      "run": 0,
+      "loginReady": 70.29622699999891,
+      "initialJs": null,
+      "dashboardAfterLogin": 414.5,
+      "firstUseful": 530.4000000001397,
+      "publishers": 12.600000000093132,
+      "dashboard": 17.700000000186265,
+      "requests": 2,
+      "heap": 12700000,
+      "errors": []
+    },
+    {
+      "version": "new",
+      "mobile": false,
+      "run": 1,
+      "loginReady": 61.92631700000129,
+      "initialJs": null,
+      "dashboardAfterLogin": 411.30000000004657,
+      "firstUseful": 525.8000000000466,
+      "publishers": 12.199999999953434,
+      "dashboard": 18.699999999953434,
+      "requests": 2,
+      "heap": 12700000,
+      "errors": []
+    },
+    {
+      "version": "old",
+      "mobile": false,
+      "run": 1,
+      "loginReady": 88.5114190000022,
+      "initialJs": null,
+      "dashboardAfterLogin": 551,
+      "firstUseful": 678.1999999999534,
+      "publishers": 18.899999999906868,
+      "dashboard": 227.69999999995343,
+      "requests": 2,
+      "heap": 16100000,
+      "errors": []
+    },
+    {
+      "version": "old",
+      "mobile": false,
+      "run": 2,
+      "loginReady": 91.91551999999865,
+      "initialJs": null,
+      "dashboardAfterLogin": 528.5999999998603,
+      "firstUseful": 651.5999999998603,
+      "publishers": 17.100000000093132,
+      "dashboard": 196.4000000001397,
+      "requests": 2,
+      "heap": 16100000,
+      "errors": []
+    },
+    {
+      "version": "new",
+      "mobile": false,
+      "run": 2,
+      "loginReady": 59.67078099999708,
+      "initialJs": null,
+      "dashboardAfterLogin": 448.60000000009313,
+      "firstUseful": 555.8000000000466,
+      "publishers": 11.899999999906868,
+      "dashboard": 18.399999999906868,
+      "requests": 2,
+      "heap": 12700000,
+      "errors": []
+    },
+    {
+      "version": "new",
+      "mobile": false,
+      "run": 3,
+      "loginReady": 64.65020599999843,
+      "initialJs": null,
+      "dashboardAfterLogin": 461.5,
+      "firstUseful": 571.3999999999069,
+      "publishers": 12.199999999953434,
+      "dashboard": 17.300000000046566,
+      "requests": 2,
+      "heap": 12700000,
+      "errors": []
+    },
+    {
+      "version": "old",
+      "mobile": false,
+      "run": 3,
+      "loginReady": 84.90679099999761,
+      "initialJs": null,
+      "dashboardAfterLogin": 501.80000000004657,
+      "firstUseful": 624.8999999999069,
+      "publishers": 19,
+      "dashboard": 230.60000000009313,
+      "requests": 2,
+      "heap": 16100000,
+      "errors": []
+    },
+    {
+      "version": "old",
+      "mobile": false,
+      "run": 4,
+      "loginReady": 85.33552599999894,
+      "initialJs": null,
+      "dashboardAfterLogin": 551.4000000001397,
+      "firstUseful": 685.7000000001863,
+      "publishers": 16.5999999998603,
+      "dashboard": 244.30000000004657,
+      "requests": 2,
+      "heap": 16100000,
+      "errors": []
+    },
+    {
+      "version": "new",
+      "mobile": false,
+      "run": 4,
+      "loginReady": 68.3447210000013,
+      "initialJs": null,
+      "dashboardAfterLogin": 413.19999999995343,
+      "firstUseful": 522.5,
+      "publishers": 12.099999999860302,
+      "dashboard": 18.9000000001397,
+      "requests": 2,
+      "heap": 12700000,
+      "errors": []
+    },
+    {
+      "version": "new",
+      "mobile": false,
+      "run": 5,
+      "loginReady": 68.65908800000034,
+      "initialJs": null,
+      "dashboardAfterLogin": 416.80000000004657,
+      "firstUseful": 531.5,
+      "publishers": 14.099999999860302,
+      "dashboard": 20.600000000093132,
+      "requests": 2,
+      "heap": 12700000,
+      "errors": []
+    },
+    {
+      "version": "old",
+      "mobile": false,
+      "run": 5,
+      "loginReady": 84.00418499999796,
+      "initialJs": null,
+      "dashboardAfterLogin": 424.10000000009313,
+      "firstUseful": 552.8999999999069,
+      "publishers": 17.600000000093132,
+      "dashboard": 179.10000000009313,
+      "requests": 2,
+      "heap": 16100000,
+      "errors": []
+    },
+    {
+      "version": "old",
+      "mobile": false,
+      "run": 6,
+      "loginReady": 84.64766000000236,
+      "initialJs": null,
+      "dashboardAfterLogin": 403.19999999995343,
+      "firstUseful": 529.5,
+      "publishers": 16.800000000046566,
+      "dashboard": 199.10000000009313,
+      "requests": 2,
+      "heap": 16100000,
+      "errors": []
+    },
+    {
+      "version": "new",
+      "mobile": false,
+      "run": 6,
+      "loginReady": 68.5429970000041,
+      "initialJs": null,
+      "dashboardAfterLogin": 406.79999999981374,
+      "firstUseful": 518.7999999998137,
+      "publishers": 11.599999999860302,
+      "dashboard": 18.899999999906868,
+      "requests": 2,
+      "heap": 12700000,
+      "errors": []
+    },
+    {
+      "version": "new",
+      "mobile": false,
+      "run": 7,
+      "loginReady": 68.98831699999573,
+      "initialJs": null,
+      "dashboardAfterLogin": 404.89999999990687,
+      "firstUseful": 523.7999999998137,
+      "publishers": 12.400000000139698,
+      "dashboard": 18.699999999953434,
+      "requests": 2,
+      "heap": 13400000,
+      "errors": []
+    },
+    {
+      "version": "old",
+      "mobile": false,
+      "run": 7,
+      "loginReady": 97.70549599999504,
+      "initialJs": null,
+      "dashboardAfterLogin": 435.89999999990687,
+      "firstUseful": 579.3000000000466,
+      "publishers": 17.399999999906868,
+      "dashboard": 266.80000000004657,
+      "requests": 2,
+      "heap": 16100000,
+      "errors": []
+    },
+    {
+      "version": "old",
+      "mobile": true,
+      "run": 0,
+      "loginReady": 276.5046629999997,
+      "initialJs": null,
+      "dashboardAfterLogin": 1912.4000000001397,
+      "firstUseful": 2291.1999999999534,
+      "publishers": 75.5,
+      "dashboard": 851.1000000000931,
+      "requests": 2,
+      "heap": 16100000,
+      "errors": []
+    },
+    {
+      "version": "new",
+      "mobile": true,
+      "run": 0,
+      "loginReady": 229.8552469999995,
+      "initialJs": null,
+      "dashboardAfterLogin": 588.7000000001863,
+      "firstUseful": 922.2000000001863,
+      "publishers": 50.5,
+      "dashboard": 61.300000000046566,
+      "requests": 2,
+      "heap": 12700000,
+      "errors": []
+    },
+    {
+      "version": "new",
+      "mobile": true,
+      "run": 1,
+      "loginReady": 239.87778900000558,
+      "initialJs": null,
+      "dashboardAfterLogin": 603.3000000000466,
+      "firstUseful": 950.1999999999534,
+      "publishers": 50,
+      "dashboard": 74.60000000009313,
+      "requests": 2,
+      "heap": 12700000,
+      "errors": []
+    },
+    {
+      "version": "old",
+      "mobile": true,
+      "run": 1,
+      "loginReady": 315.5530199999994,
+      "initialJs": null,
+      "dashboardAfterLogin": 1695.8000000000466,
+      "firstUseful": 2123.4000000001397,
+      "publishers": 93.4000000001397,
+      "dashboard": 896.6999999999534,
+      "requests": 2,
+      "heap": 16100000,
+      "errors": []
+    },
+    {
+      "version": "old",
+      "mobile": true,
+      "run": 2,
+      "loginReady": 275.3496060000034,
+      "initialJs": null,
+      "dashboardAfterLogin": 1647,
+      "firstUseful": 2111.899999999907,
+      "publishers": 141.80000000004657,
+      "dashboard": 986.5999999998603,
+      "requests": 2,
+      "heap": 16100000,
+      "errors": []
+    },
+    {
+      "version": "new",
+      "mobile": true,
+      "run": 2,
+      "loginReady": 220.0343750000029,
+      "initialJs": null,
+      "dashboardAfterLogin": 562.1000000000931,
+      "firstUseful": 882.4000000001397,
+      "publishers": 64.30000000004657,
+      "dashboard": 122.60000000009313,
+      "requests": 2,
+      "heap": 12700000,
+      "errors": []
+    },
+    {
+      "version": "new",
+      "mobile": true,
+      "run": 3,
+      "loginReady": 211.09214700000302,
+      "initialJs": null,
+      "dashboardAfterLogin": 540.6999999999534,
+      "firstUseful": 849.0999999998603,
+      "publishers": 44.800000000046566,
+      "dashboard": 125.60000000009313,
+      "requests": 2,
+      "heap": 12700000,
+      "errors": []
+    },
+    {
+      "version": "old",
+      "mobile": true,
+      "run": 3,
+      "loginReady": 269.3297270000039,
+      "initialJs": null,
+      "dashboardAfterLogin": 1583.6000000000931,
+      "firstUseful": 1958.6000000000931,
+      "publishers": 93.5999999998603,
+      "dashboard": 823.8999999999069,
+      "requests": 2,
+      "heap": 16100000,
+      "errors": []
+    },
+    {
+      "version": "old",
+      "mobile": true,
+      "run": 4,
+      "loginReady": 276.6124789999885,
+      "initialJs": null,
+      "dashboardAfterLogin": 1359.8000000000466,
+      "firstUseful": 1730.6000000000931,
+      "publishers": 78.9000000001397,
+      "dashboard": 1794.3999999999069,
+      "requests": 2,
+      "heap": 16100000,
+      "errors": []
+    },
+    {
+      "version": "new",
+      "mobile": true,
+      "run": 4,
+      "loginReady": 236.46882200000982,
+      "initialJs": null,
+      "dashboardAfterLogin": 660.5,
+      "firstUseful": 1004.3999999999069,
+      "publishers": 70.4000000001397,
+      "dashboard": 129.5999999998603,
+      "requests": 2,
+      "heap": 12700000,
+      "errors": []
+    },
+    {
+      "version": "new",
+      "mobile": true,
+      "run": 5,
+      "loginReady": 220.78683300000557,
+      "initialJs": null,
+      "dashboardAfterLogin": 553.8000000000466,
+      "firstUseful": 885.6000000000931,
+      "publishers": 57.0999999998603,
+      "dashboard": 85.89999999990687,
+      "requests": 2,
+      "heap": 12700000,
+      "errors": []
+    },
+    {
+      "version": "old",
+      "mobile": true,
+      "run": 5,
+      "loginReady": 273.64273399999365,
+      "initialJs": null,
+      "dashboardAfterLogin": 1346.4000000001397,
+      "firstUseful": 1728.3000000000466,
+      "publishers": 88.5,
+      "dashboard": 1565.6999999999534,
+      "requests": 2,
+      "heap": 16100000,
+      "errors": []
+    },
+    {
+      "version": "old",
+      "mobile": true,
+      "run": 6,
+      "loginReady": 349.4147789999988,
+      "initialJs": null,
+      "dashboardAfterLogin": 1338.3000000000466,
+      "firstUseful": 1805.5999999998603,
+      "publishers": 80.4000000001397,
+      "dashboard": 889.7999999998137,
+      "requests": 2,
+      "heap": 16100000,
+      "errors": []
+    },
+    {
+      "version": "new",
+      "mobile": true,
+      "run": 6,
+      "loginReady": 214.60459000000264,
+      "initialJs": null,
+      "dashboardAfterLogin": 560.1000000000931,
+      "firstUseful": 900.4000000001397,
+      "publishers": 47,
+      "dashboard": 80,
+      "requests": 2,
+      "heap": 12700000,
+      "errors": []
+    },
+    {
+      "version": "new",
+      "mobile": true,
+      "run": 7,
+      "loginReady": 217.74796799999604,
+      "initialJs": null,
+      "dashboardAfterLogin": 595.6999999999534,
+      "firstUseful": 922.3000000000466,
+      "publishers": 67.19999999995343,
+      "dashboard": 102,
+      "requests": 2,
+      "heap": 12700000,
+      "errors": []
+    },
+    {
+      "version": "old",
+      "mobile": true,
+      "run": 7,
+      "loginReady": 265.62345699999423,
+      "initialJs": null,
+      "dashboardAfterLogin": 1381.9000000001397,
+      "firstUseful": 1749.7000000001863,
+      "publishers": 83,
+      "dashboard": 1388.8999999999069,
+      "requests": 2,
+      "heap": 16100000,
+      "errors": []
+    }
+  ]
+}

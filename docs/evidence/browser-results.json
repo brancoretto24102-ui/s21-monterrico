@@ -1,0 +1,19 @@
+{
+  "browser": "158.0.8127.0",
+  "checks": [
+    "Create complete family",
+    "Historical source",
+    "Search by alias",
+    "Family history",
+    "Group-first family order",
+    "Default numbering",
+    "ZIP matches preview",
+    "A4 PDFs",
+    "Traditional filenames",
+    "Publisher family integration",
+    "Mobile width",
+    "Unsaved family edit confirmation"
+  ],
+  "pdfs": 4,
+  "errors": []
+}

@@ -93,6 +93,11 @@ assert.equal(buildExportPlan(data,['father','mother'],first,'flat',true)[0].file
 const singleton=buildExportPlan(data,['father','outside'],first,'organized',false);
 assert.deepEqual(singleton.map(r=>r.person.id),['outside','father']);
 assert.equal((await exportAt(first,'flat')).families.length,0);
+const motherPioneer={...data,publishers:data.publishers.map((p:Row)=>p.id==='mother'?{...p,preaching_type_id:'PR'}:p),histories:data.histories.filter((h:Row)=>!(h.publisher_id==='mother'&&h.kind==='preaching'))};
+assert.match(buildExportPlan(motherPioneer,ids,first,'organized').find(r=>r.person.id==='mother')!.folder,/Precursores/);
+const fatherInactive={...data,publishers:data.publishers.map((p:Row)=>p.id==='father'?{...p,status:'INACTIVO'}:p),histories:data.histories.filter((h:Row)=>!(h.publisher_id==='father'&&h.kind==='status'))};
+assert.equal(buildExportPlan(fatherInactive,ids,first,'organized').find(r=>r.person.id==='father')!.folder,'Inactivos');
+
 assert.deepEqual(buildExportPlan(data,['father','mother'],first,'organized').map(r=>r.person.id),['father','mother']);
 assert.deepEqual(buildExportPlan(data,['mother','child-a','child-b'],first,'organized').map(r=>r.person.id),['mother','child-b','child-a']);
 const before=(await root.state(await root.actor())).publishers;
@@ -143,5 +148,7 @@ await root.importChunk(await root.actor(),{action:'chunk',job:importJob.id,entit
 assert.equal((await root.one('SELECT alias FROM publishers WHERE id=?',['father']))?.alias,'Zeta Carlos');
 assert.deepEqual(await root.rows('SELECT * FROM family_members ORDER BY family_id,publisher_id'),familyLinks);
 await assert.rejects(()=>save({...base,name:'Overlap',effective_on:first,members:[member('child-b','daughter')]}),/precede|superpone/);
+await mutate({action:'save',entity:'publisher',data:{id:'generated-alias',code:'generated-alias',names:'José Andrés',surnames:'Del Valle',full_name:'Del Valle José Andrés',gender:'MASCULINO',group_id:'G1'}});
+assert.equal((await root.one('SELECT alias FROM publishers WHERE id=?',['generated-alias']))?.alias,'Del Valle José Andrés');
 await pg.close();
 console.log('PASS: familias, roles, alcance, vigencias, traslado, desactivación, reactivación, orden, numeración, apodos y dashboard diferido.');

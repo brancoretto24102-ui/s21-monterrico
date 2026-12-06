@@ -99,7 +99,7 @@ export default function FamiliesPanel({data,notify,publisherId,onClose,onDirtyCh
   </section>:<>
    <div className="metrics-grid">
     {[['Familias registradas',families.length],['Publicadores vinculados',linked.size],[can(data.actor,'groups.all')?'Publicadores sin familia vinculada':'Publicadores sin vínculo visible',publishers.length-linked.size]].map(([label,number])=>
-     <div key={label} className="panel note-block"><strong>{number}</strong><p>{label}</p></div>
+     <div key={label} className="metric panel"><div className="metric-top"><span>{label}</span></div><strong>{number}</strong></div>
     )}
    </div>
    <div className="panel">
@@ -151,8 +151,13 @@ export default function FamiliesPanel({data,notify,publisherId,onClose,onDirtyCh
 function FamilyEditor({value,people,busy,editable,cancel,save}:{
  value:Family;people:Row[];busy:boolean;editable:boolean;cancel:()=>void;save:(family:Family,reason:string)=>Promise<void>;
 }){
- const [f,setF]=useState(value),[person,setPerson]=useState(''),[role,setRole]=useState<FamilyRole|''>(''),[reason,setReason]=useState('');
- const choices=people.filter(p=>!f.members.some(m=>m.publisher_id===p.id)).map(p=>({value:p.id,label:p.alias,searchText:personText(p)}));
+ const [f,setF]=useState(value),[childQuery,setChildQuery]=useState(''),[childRole,setChildRole]=useState<'son'|'daughter'|''>(''),[reason,setReason]=useState('');
+ const parentOptions=(role:FamilyRole)=>[
+  {value:'',label:role==='father'?'Sin padre registrado':'Sin madre registrada'},
+  ...people.filter(p=>!f.members.some(m=>m.publisher_id===p.id&&m.role!==role))
+   .map(p=>({value:p.id,label:p.alias,searchText:personText(p)}))
+ ];
+ const children=people.filter(p=>!f.members.some(m=>m.publisher_id===p.id&&['father','mother'].includes(m.role))&&normalize(personText(p)).includes(normalize(childQuery.trim())));
  const options=Object.entries(FAMILY_ROLES).map(([key,label])=><option key={key} value={key}>{label}</option>);
  function submit(e:FormEvent){e.preventDefault();void save(f,reason);}
  return <section className="panel note-block family-editor">
@@ -166,6 +171,9 @@ function FamilyEditor({value,people,busy,editable,cancel,save}:{
      </select></label>
      <label className="field"><span>Vigente desde</span><input type="date" required max={today()} value={f.effective_on} onChange={e=>setF({...f,effective_on:e.target.value})}/></label>
      {f.effective_on<today()&&<label className="field"><span>Fuente de la vigencia histórica</span><input value={reason} required maxLength={1000} onChange={e=>setReason(e.target.value)}/></label>}
+     {(['father','mother'] as const).map(role=><PublisherSearch key={role} label={FAMILY_ROLES[role]}
+      value={f.members.find(m=>m.role===role)?.publisher_id||''} options={parentOptions(role)}
+      onChange={publisher_id=>setF({...f,members:[...f.members.filter(m=>m.role!==role),...(publisher_id?[{publisher_id,role}]:[])]})}/>)}
      <label className="field span-two"><span>Observaciones</span><textarea maxLength={2000} value={f.notes} onChange={e=>setF({...f,notes:e.target.value})}/></label>
     </div>
     {f.members.map((m,i)=><div className="list-toolbar" key={m.publisher_id}>
@@ -179,16 +187,24 @@ function FamilyEditor({value,people,busy,editable,cancel,save}:{
       setF({...f,members,active:members.length>0&&f.active});
      }}>Retirar integrante</button>
     </div>)}
-    <div className="list-toolbar">
-     <PublisherSearch value={person} onChange={setPerson} options={choices} label="Buscar publicador"/>
-     <select aria-label="Nuevo rol familiar" value={role} onChange={e=>setRole(e.target.value as FamilyRole)}>
-      <option value="">Selecciona un rol</option>{options}
-     </select>
-     <button type="button" className="button small" disabled={!person||!role} onClick={()=>{
-      if(!role)return;
-      setF({...f,members:[...f.members,{publisher_id:person,role}]});
-      setPerson('');setRole('');
-     }}>Agregar integrante</button>
+    <h3>Hijos e hijas</h3>
+    <div className="form-grid">
+     <label className="field"><span>Buscar hijos(as)</span><input value={childQuery} onChange={e=>setChildQuery(e.target.value)} placeholder="Apodo, nombres, apellidos o código"/></label>
+     <label className="field"><span>Rol para agregar hijos(as)</span><select aria-label="Rol para agregar hijos(as)" value={childRole} onChange={e=>setChildRole(e.target.value as 'son'|'daughter'|'')}>
+      <option value="">Selecciona el rol</option><option value="son">Hijo</option><option value="daughter">Hija</option>
+     </select></label>
+    </div>
+    <div className="checkbox-grid family-child-options" aria-label="Hijos(as)">
+     {children.map(p=>{
+      const selected=f.members.some(m=>m.publisher_id===p.id);
+      return <label key={p.id}><input type="checkbox" checked={selected} disabled={!selected&&!childRole}
+       onChange={e=>{
+        const members=f.members.filter(m=>m.publisher_id!==p.id);
+        if(e.target.checked&&childRole)members.push({publisher_id:p.id,role:childRole});
+        setF({...f,members});
+       }}/>{p.alias} <small>{p.code}</small></label>;
+     })}
+     {!children.length&&<p>No hay publicadores con esta búsqueda.</p>}
     </div>
    </fieldset>
    <div className="dialog-actions">
