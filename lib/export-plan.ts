@@ -1,6 +1,7 @@
-import {type Row,valueAt} from './domain.ts';
+import {exportYears} from '../supabase/functions/s21-api/export-years.ts';
+import {type Row,valueAt,currentMonth,serviceYear} from './domain.ts';
 
-export const S21_FOLDERS=[...Array.from({length:6},(_,i)=>`Grupo ${i+1}`),'Grupo Precursores regulares, especiales y misioneros','Inactivos'];
+export const S21_FOLDERS=[...Array.from({length:6},(_,i)=>`Grupo ${i+1}`),'Grupo Precursores regulares, especiales y misioneros','Inactivos','Expulsados'];
 export const serviceYearRange=(year:number)=>`${year-1}-${year}`;
 export const safeFileName=(s:string)=>s.replace(/[<>:"/\\|?*\x00-\x1f]/g,' ').replace(/[. ]+$/,'').trim();
 export function validateExportYears(years:number[]){
@@ -15,7 +16,8 @@ export function folderFor(p:Row,data:Row,cutoff:string,mode:string){
  if(mode==='type')return safeFileName(data.types.find((t:Row)=>t.id===type)?.name||type);
  if(mode==='status')return safeFileName(data.catalogs.find((c:Row)=>c.id===status)?.name||status);
  if(status==='INACTIVO')return 'Inactivos';
- if(status!=='ACTIVO')throw Error('El envío al superintendente incluye activos e inactivos. Para otros estados, selecciona otra organización.');
+ if(status==='EXPULSADO')return 'Expulsados';
+ if(status!=='ACTIVO')throw Error('El envío al superintendente incluye activos, inactivos y expulsados autorizados. Para otros estados, selecciona otra organización.');
  if(['PR','PE','MIS'].includes(type))return S21_FOLDERS[6];
  const folder=safeFileName(group);
  if(!S21_FOLDERS.slice(0,6).includes(folder))throw Error(`Revisa el grupo de ${p.alias} antes de generar el envío al superintendente.`);
@@ -52,7 +54,7 @@ function familyOrder(rows:Row[],families:Row[]) {
  return [...blocks.values()].sort((a,b)=>alphabet.compare(a.key,b.key)||comparePeople(a.rows[0],b.rows[0]))
   .flatMap(block=>block.rows);
 }
-export function buildExportPlan(data:Row,ids:string[],cutoff:string,mode:string,numbered=false):Row[]{
+export function buildExportPlan(data:Row,ids:string[],cutoff:string,mode:string,numbered=false,years:number[]=[serviceYear(currentMonth())-1,serviceYear(currentMonth())]):Row[]{
  const wanted=new Set(ids);
  const histories=new Map<string,Row[]>();
  for(const history of data.histories){
@@ -60,10 +62,14 @@ export function buildExportPlan(data:Row,ids:string[],cutoff:string,mode:string,
   list.push(history);
   histories.set(history.publisher_id,list);
  }
- const rows:Row[]=data.publishers.filter((p:Row)=>wanted.has(p.id)).map((person:Row)=>({
-  person,folder:folderFor(person,{...data,histories:histories.get(person.id)??[],groups:data.groups},cutoff,mode),
-  base:safeFileName(person.alias)||person.code
- }));
+ const reports=new Map<string,Row[]>();
+ for(const report of data.reports||[]){const list=reports.get(report.publisher_id)||[];list.push(report);reports.set(report.publisher_id,list);}
+ const rows:Row[]=data.publishers.filter((p:Row)=>wanted.has(p.id)).map((person:Row)=>{
+  const scoped={...data,histories:histories.get(person.id)??[],reports:reports.get(person.id)??[]};
+  const context=data.export_context?.[person.id]||exportYears(person,scoped,cutoff,years,currentMonth(),data.export_options);
+  return {person,...context,years:['INACTIVO','EXPULSADO'].includes(context.status)?context.years:years,
+   folder:folderFor(person,scoped,cutoff,mode),base:safeFileName(person.alias)||person.code};
+ });
  if(rows.length!==wanted.size||new Set(rows.map(r=>r.person.id)).size!==rows.length)throw Error('Hay publicadores que ya no están disponibles. Actualiza la selección.');
  const ordered=mode==='organized'
   ?S21_FOLDERS.flatMap(folder=>familyOrder(rows.filter(r=>r.folder===folder),data.families??[]))
