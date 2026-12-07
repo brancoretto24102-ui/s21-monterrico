@@ -1,5 +1,5 @@
 import {publisherView,identityValues,recordAlias} from './publisher-identity.ts';
-import {exportYears} from './export-years.ts';
+import {exportYears,validateExportYears} from './export-years.ts';
 import {familyService,validDate} from './families.ts';
 import {proposeAlias} from './aliases.ts';
 import {type Row,DEFAULT_TYPES,PERMISSIONS,GUEST_PERMISSIONS,parseJSON,currentMonth,today,lastClosedMonth,serviceYear,serviceMonths,previousMonth,validateMonth,validateReport,valueAt,historyAt,typeVersion,HISTORY_CONCEPTS,inScope,can,canCorrectReport} from './domain.ts';
@@ -39,9 +39,10 @@ async function readFeature(a:Row,query:URLSearchParams) {
   const cutoff=query.get('cutoff')||'';
   if(!validDate(cutoff)||cutoff>today())throw new ApiError('Selecciona una fecha de corte válida.');
   const data=await state(a,'review');
-  const options={historical:query.get('historical')==='true',manualMissing:query.get('manual_missing')==='true'};
-  const years=[Number(query.get('year1')),Number(query.get('year2'))];
-  if(options.manualMissing){requirePermission(a,'assignments.write');if(years.some(y=>!Number.isInteger(y)||y<1901||y>2100)||years[1]<=years[0])throw new ApiError('Selecciona dos años de servicio válidos y en orden.');}
+  const options={historical:query.get('historical')==='true',manualMissing:query.get('manual_missing')==='true',explicitYears:query.get('explicit_years')==='true'};
+  const years=[Number(query.get('year1')),...(query.has('year2')&&query.get('year2')!=='0'?[Number(query.get('year2'))]:[])];
+  if(options.explicitYears||options.manualMissing){const error=validateExportYears(years);if(error)throw new ApiError(error);}
+  if(options.manualMissing)requirePermission(a,'assignments.write');
   return {contexts:Object.fromEntries(data.publishers.filter((p:Row)=>inScope(a,valueAt(p,'group',cutoff.slice(0,7),data.histories))&&(can(a,'expelled.read')||valueAt(p,'status',cutoff.slice(0,7),data.histories)!=='EXPULSADO')).map((p:Row)=>[p.id,exportYears(p,data,cutoff,years,currentMonth(),options)]))};
  }
  if(feature==='families')return families.overview(a);
@@ -343,7 +344,7 @@ async function mutation(a:Row,b:Row){
   requirePermission(a,ids.length>1?'pdf.bulk':'pdf.single');
   if(!validDate(b.cutoff)||b.cutoff>today())throw new ApiError('Selecciona una fecha de corte válida.');
   if(b.mode&&!['organized','group','type','status','flat'].includes(b.mode))throw new ApiError('Organización desconocida.');
-  if(!Array.isArray(b.years)||b.years.length!==2||b.years.some((y:any)=>!Number.isInteger(y)||y<1901||y>2100)||b.years[1]<=b.years[0])throw new ApiError('Selecciona dos años de servicio válidos y en orden.');
+  const yearError=validateExportYears(b.years);if(yearError)throw new ApiError(yearError);
   const data=await state(a,b.mode?'review':'full');
   const selected=new Set(ids);
   const available=new Set(data.publishers.map(p=>p.id));
@@ -362,7 +363,8 @@ async function mutation(a:Row,b:Row){
    if(b.mode==='organized'&&!['ACTIVO','INACTIVO','EXPULSADO'].includes(status))throw new ApiError('Este estado requiere otra organización.');
   }
   if(b.historical!==undefined&&typeof b.historical!=='boolean'||b.manual_missing!==undefined&&typeof b.manual_missing!=='boolean')throw new ApiError('Opciones de exportación inválidas.');
-  const options={historical:!!b.historical,manualMissing:!!b.manual_missing};if(options.manualMissing)requirePermission(a,'assignments.write');
+  if(b.explicit_years!==undefined&&typeof b.explicit_years!=='boolean')throw new ApiError('Opciones de exportación inválidas.');
+  const options={historical:!!b.historical,manualMissing:!!b.manual_missing,explicitYears:!!b.explicit_years||b.years.length===1};if(options.manualMissing)requirePermission(a,'assignments.write');
   const context=Object.fromEntries(data.publishers.filter(p=>selected.has(p.id)).map(p=>[p.id,exportYears(p,data,b.cutoff,b.years,currentMonth(),options)]));
   const familyOrder=b.mode==='organized'?await families.asOf(a,b.cutoff,ids):[];
   await auditStatement(a,'Exportar S-21','export',uid(),null,{ids,years:b.years,cutoff:b.cutoff}).run();

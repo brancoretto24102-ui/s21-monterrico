@@ -1,16 +1,12 @@
 import {publisherView,s21PublisherName,s21NameSuffix,recordAlias} from '../supabase/functions/s21-api/publisher-identity.ts';
-import {exportYears} from '../supabase/functions/s21-api/export-years.ts';
+import {exportYears,validateExportYears} from '../supabase/functions/s21-api/export-years.ts';
 import {type Row,valueAt,currentMonth,serviceYear} from './domain.ts';
 
 export const S21_FOLDERS=[...Array.from({length:6},(_,i)=>`Grupo ${i+1}`),'Grupo Precursores regulares, especiales y misioneros','Inactivos','Expulsados'];
 export const serviceYearRange=(year:number)=>`${year-1}-${year}`;
 export const safeFileName=(s:string)=>s.replace(/[<>:"/\\|?*\x00-\x1f]/g,' ').replace(/[. ]+$/,'').trim();
 const fileBase=(name:string,suffix='')=>{let result='';for(const char of safeFileName(name)){if(new TextEncoder().encode(result+char+suffix).length>180)break;result+=char;}return result.trim()+suffix;};
-export function validateExportYears(years:number[]){
- if(years.length!==2||years.some(y=>!Number.isInteger(y)||y<1901||y>2100))return 'Selecciona el año 1 y el año 2 de servicio antes de continuar.';
- if(years[1]<=years[0])return 'El año 2 de servicio debe ser posterior al año 1.';
- return '';
-}
+export {validateExportYears};
 export function folderFor(p:Row,data:Row,cutoff:string,mode:string){
  const at=cutoff.slice(0,7),status=valueAt(p,'status',at,data.histories),type=valueAt(p,'preaching',at,data.histories),group=data.groups.find((g:Row)=>g.id===valueAt(p,'group',at,data.histories))?.name||'Sin grupo';
  if(mode==='flat')return '';
@@ -98,4 +94,13 @@ export function buildExportPlan(data:Row,ids:string[],cutoff:string,mode:string,
   used.add(key(r.folder,name));
   return {...r,filename:`${name}.pdf`,path:`${r.folder?r.folder+'/':''}${name}.pdf`};
  });
+}
+
+/** One physical document per publisher and explicitly selected year. Preserve folder and family order. */
+export function buildDocumentPlan(data:Row,ids:string[],cutoff:string,mode:string,numbered:boolean,years:number[]):Row[]{
+ const error=validateExportYears(years);if(error)throw Error(error);
+ return buildExportPlan(data,ids,cutoff,mode,numbered,years).flatMap(entry=>years.map(year=>{
+  const filename=entry.filename.slice(0,-4)+' '+serviceYearRange(year)+'.pdf';
+  return {...entry,year,years:[year],filename,path:(entry.folder?entry.folder+'/':'')+filename};
+ }));
 }

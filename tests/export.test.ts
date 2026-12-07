@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {S21_FOLDERS,buildExportPlan,folderFor,serviceYearRange,validateExportYears} from '../lib/export-plan.ts';
+import {S21_FOLDERS,buildExportPlan,folderFor,serviceYearRange,validateExportYears,buildDocumentPlan} from '../lib/export-plan.ts';
 const person=(id:string,group='G1',type='PUB',status='ACTIVO',alias=id)=>({id,code:id,alias,group_id:group,preaching_type_id:type,status});
 const data={publishers:[person('EXPULSADO','G1','PUB','EXPULSADO'),person('INACTIVO','G1','PR','INACTIVO'),person('MISIONERO','G6','MIS'),person('ESPECIAL','G3','PE'),person('REGULAR','G1','PR'),person('2','G1','PUB','ACTIVO','MISMO APODO'),person('1','G1','PUB','ACTIVO','mismo apodo'),...Array.from({length:6},(_,i)=>person(`P${i+1}`,`G${i+1}`))],histories:[],groups:Array.from({length:6},(_,i)=>({id:`G${i+1}`,name:`Grupo ${i+1}`})),types:[],catalogs:[]};
 const ids=data.publishers.map(p=>p.id),plan=buildExportPlan(data,[...ids,ids[0]],'2026-10-31','organized');
@@ -10,9 +10,19 @@ assert(plan.filter(p=>p.folder===S21_FOLDERS[6]).every(p=>['PR','PE','MIS'].incl
 assert(plan.filter(p=>['1','2'].includes(p.person.id)).every(p=>p.filename.endsWith(` - ${p.person.code}.pdf`)));
 assert.equal(plan.find(p=>p.person.id==='P1')?.filename,'P1.pdf');
 assert.equal(serviceYearRange(2026),'2025-2026');assert.equal(serviceYearRange(2027),'2026-2027');
-assert(validateExportYears([0,0]));assert(validateExportYears([2026,2026]));assert(validateExportYears([2027,2026]));assert.equal(validateExportYears([2026,2027]),'');
+assert(validateExportYears([0,0]));assert(validateExportYears([2026,2026]));assert.equal(validateExportYears([2027,2026]),'');assert.equal(validateExportYears([2027]),'');assert(validateExportYears([]));assert(validateExportYears([2027,2026,2025]));assert.equal(validateExportYears([2026,2027]),'');
 assert.throws(()=>buildExportPlan(data,['INEXISTENTE'],'2026-10-31','organized'),/Actualiza/);
 assert.throws(()=>folderFor(person('FALLECIDO','G1','PUB','FALLECIDO'),data,'2026-10-31','organized'),/otros estados/);
 const historical={...data,histories:[{publisher_id:'P1',kind:'preaching',value:'PR',start_month:'2026-09',end_month:'2026-10'}]};
 assert.equal(folderFor(data.publishers.find(p=>p.id==='P1')!,historical,'2026-10-31','organized'),S21_FOLDERS[6]);
 console.log('PASS: apodos, nombres repetidos, nueve carpetas en orden, clasificación al corte y selección de dos años.');
+
+const one=buildDocumentPlan(data,ids,'2026-10-31','organized',false,[2027]);
+const two=buildDocumentPlan(data,ids,'2026-10-31','organized',false,[2026,2027]);
+assert.equal(one.length,ids.length);assert.equal(two.length,ids.length*2);
+assert.equal(new Set(two.map(p=>p.path.toLowerCase())).size,two.length);
+assert(one.every(p=>p.year===2027&&p.years.length===1&&p.filename.endsWith('2026-2027.pdf')));
+assert(two.filter(p=>p.person.id==='P1').every(p=>p.filename===`P1 ${serviceYearRange(p.year)}.pdf`));
+assert(one.filter(p=>['INACTIVO','EXPULSADO'].includes(p.person.id)).every(p=>p.year===2027));
+assert.throws(()=>buildDocumentPlan(data,ids,'2026-10-31','organized',false,[2027,2027]),/diferentes/);
+console.log('PASS: independent document plan, one or two explicit years, historical statuses and collision protection.');

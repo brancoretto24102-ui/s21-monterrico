@@ -13,7 +13,7 @@ Ingresa con una cuenta autorizada de Monterrico: Google o Microsoft cuando esté
 - Campañas y responsabilidades con meses inclusivos y metas versionadas. Año de servicio 2026: septiembre de 2025–agosto de 2026; 2027: septiembre de 2026–agosto de 2027.
 - Correcciones autorizadas con motivo, corrección histórica de encargados en su grupo, períodos cerrados y auditoría.
 - Dashboard con filtros por año, mes, grupo, persona y tipo de predicación; horas, metas, cursos-mes, participación y estados.
-- PDF individual y ZIP masivo: apodo manual del registro, dos años por registro, corte y organización seleccionables. Plantilla y fuentes privadas disponibles solo con permiso de exportación.
+- PDF individual y ZIP masivo: apodo manual del registro, un PDF independiente por publicador y año seleccionado, corte y organización seleccionables. Plantilla y fuentes privadas disponibles solo con permiso de exportación.
 - Importación del Excel DATA/GRUPOS/HORAS con previsualización y revisión de conflictos; respaldos JSON.
 
 Los registros se administran en la base privada. Los archivos del Excel y los datos personales no se incluyen en el repositorio público.
@@ -54,7 +54,7 @@ El asesor de Supabase informa de RLS sin políticas para las tablas privadas: co
 
 ## Exportación para el superintendente
 
-Al entrar a Registros S-21 se debe elegir explícitamente Año 1 y Año 2 de servicio. Se muestran como rangos: 2025-2026 significa septiembre de 2025 a agosto de 2026, y 2026-2027 significa septiembre de 2026 a agosto de 2027. El primer registro va arriba y el segundo abajo, en A4. El apodo manual se utiliza dentro del registro y en APODO.pdf. Si se marca Sordo(a), tanto el nombre impreso como el archivo terminan en (Sordo) o (Sorda), según el sexo. Los apodos repetidos llevan el código para evitar sobreescrituras. Completa el apodo antes de exportar; el nombre oficial se conserva para identificar a la persona.
+Al entrar a Registros S-21 se debe elegir un año de servicio; un segundo año se puede agregar o eliminar antes de confirmar. Cada combinación de publicador y año genera un PDF con una tarjeta a tamaño original, más anexos de observaciones solo si son necesarios. Los años se muestran como rangos: 2025-2026 significa septiembre de 2025 a agosto de 2026. El nombre de archivo incluye el apodo manual, la marca Sordo/Sorda cuando corresponde y el rango del año. La descarga masiva conserva las nueve carpetas y los documentos independientes. La última predicación de inactivos y expulsados se mantiene como referencia, sin agregar automáticamente periodos no seleccionados.
 
 El preset de envío crea, en orden, Grupo 1, Grupo 2, Grupo 3, Grupo 4, Grupo 5, Grupo 6, Grupo Precursores regulares, especiales y misioneros, Inactivos y Expulsados. Cada publicador aparece una vez. Los inactivos tienen prioridad sobre el tipo de predicación y la organización utiliza las vigencias al corte.
 
