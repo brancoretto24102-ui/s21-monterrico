@@ -30,7 +30,7 @@ await service.statement('INSERT INTO users(id,subject,email,name,profile_id,grou
 const month=lastClosedMonth(),year=serviceYear(month);
 await service.statement("INSERT INTO imports(id,filename,created_at,created_by,summary) VALUES('qa-load','synthetic','now','qa','{\"state\":\"loading\"}')").run();
 const names=['Carlos','Eva','Ana','Diego','Julia','Luis'];
-for(let n=1;n<=133;n++){
+for(let n=1;n<=Number(process.env.S21_QA_PUBLISHERS||133);n++){
  const id='synthetic-'+n;
  const surname=['Zeta','Arias','Cano','Cano','Del Valle','Acosta'][(n-1)%6];
  await service.statement("INSERT INTO publishers(id,code,names,surnames,full_name,alias,gender,group_id,preaching_type_id,status,historical_since) VALUES(?,?,?,?,?,?,'MASCULINO',?,?,'ACTIVO','2024-01')",[
@@ -61,7 +61,7 @@ const user={id:identity.userId,email:identity.email,role:'authenticated',aud:'au
 const token=Buffer.from('{}').toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:user.id,role:'authenticated',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600,session_id:'00000000-0000-4000-8000-000000000002'})).toString('base64url')+'.synthetic';
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 const stats=[];
-for(const [port,version] of [[4173,'new'],[4174,'old']]){
+for(const [port,version] of (process.env.S21_QA_PORT?[[Number(process.env.S21_QA_PORT),'new']]:[[4173,'new'],[4174,'old']])){
  const server=createServer(async(req,res)=>{
   try{
    const url=new URL(req.url,'http://localhost');
@@ -95,10 +95,10 @@ for(const [port,version] of [[4173,'new'],[4174,'old']]){
    }else if(url.pathname==='/qa/stats'){value=stats;}
    else if(url.pathname==='/qa/baseline'){value=await old.state(await old.actor());}
    else{
-    const path=resolve((version==='old'?baseline:root)+'/dist','.'+url.pathname.replace(/^\/s21-monterrico/,''));
-    const file=existsSync(path)&&statSync(path).isFile()?path:resolve((version==='old'?baseline:root)+'/dist/index.html');
+    const path=resolve((version==='old'?baseline:root)+'/'+(process.env.S21_QA_DIST||'dist'),'.'+url.pathname.replace(/^\/(?:s21-monterrico|qa)/,''));
+    const file=existsSync(path)&&statSync(path).isFile()?path:resolve((version==='old'?baseline:root)+'/'+(process.env.S21_QA_DIST||'dist')+'/index.html');
     res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream'});
-    let body=readFileSync(file);if(extname(file)==='.js')body=Buffer.from(body.toString().replaceAll('https://lexohsdrmgunjacocxtx.supabase.co','http://127.0.0.1:4173'));res.end(body);return;
+    let body=readFileSync(file);if(extname(file)==='.js')body=Buffer.from(body.toString().replace(/([`"'])https:\/\/lexohsdrmgunjacocxtx\.supabase\.co\1/g,'location.origin'));res.end(body);return;
    }
    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(value));
   }catch(e){res.writeHead(e.status||500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:e.message,code:e.code}));}
