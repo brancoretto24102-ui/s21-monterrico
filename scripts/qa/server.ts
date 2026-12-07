@@ -51,7 +51,7 @@ await service.statement("UPDATE imports SET summary='{\"state\":\"completed\"}' 
 for(let n=0;n<140;n++){
  await service.statement('INSERT INTO audit(id,at,actor,action,entity,entity_id,before_json,after_json) VALUES(?,?,?,?,?,?,?,?)',[crypto.randomUUID(),new Date().toISOString(),identity.userId,'Synthetic','publishers','synthetic-1','{}',JSON.stringify({comment:'Synthetic history '.repeat(50)})]).run();
 }
-const template=await PDFDocument.create();template.addPage([595.2,841.9]);const templateBytes=await template.save();
+const template=await PDFDocument.create();template.addPage([595.2,841.9]).drawText('TARJETA S-21 - PRUEBA SINTETICA',{x:18,y:824,size:13});const templateBytes=await template.save();
 const assets={
  template:Buffer.from(templateBytes).toString('base64'),
  regular:readFileSync('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf').toString('base64'),
@@ -98,7 +98,7 @@ for(const [port,version] of [[4173,'new'],[4174,'old']]){
     const path=resolve((version==='old'?baseline:root)+'/dist','.'+url.pathname.replace(/^\/s21-monterrico/,''));
     const file=existsSync(path)&&statSync(path).isFile()?path:resolve((version==='old'?baseline:root)+'/dist/index.html');
     res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream'});
-    res.end(readFileSync(file));return;
+    let body=readFileSync(file);if(extname(file)==='.js')body=Buffer.from(body.toString().replaceAll('https://lexohsdrmgunjacocxtx.supabase.co','http://127.0.0.1:4173'));res.end(body);return;
    }
    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(value));
   }catch(e){res.writeHead(e.status||500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:e.message,code:e.code}));}

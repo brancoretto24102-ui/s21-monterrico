@@ -86,11 +86,11 @@ const data={publishers:[p],histories:history,reports:[rp({month:'2026-10'}),rp({
 const d=computeDashboard(data,{year:2027,asOf:'2026-12-06'});assert.equal(d.total,0);assert.equal(d.hours,10);assert.equal(d.courses,2);assert.equal(d.received,1);assert.equal(d.expected,2);assert.equal(d.goals[0].target,100);assert.equal(d.trend.at(-1)?.reports,0);
 const inactiveData={...data,histories:[],publishers:[{...p,status:'INACTIVO'}],reports:[]};assert.equal(computeDashboard(inactiveData,{year:2027,asOf:'2026-12-06'}).pending,0);
 const exportData={...inactiveData,reports:[rp({month:'2023-06'}),rp({participation:'NO'}),rp({month:'2026-10',state:'draft'})]};
-let context=exportYears(inactiveData.publishers[0],exportData,'2026-11-30',[2026,2027],'2026-12');assert.deepEqual(context.years,[2023,2027]);assert.equal(context.last_participation,'2023-06');
+let context=exportYears(inactiveData.publishers[0],exportData,'2026-11-30',[2026,2027],'2026-12');assert.deepEqual(context.years,[2026,2027]);assert.deepEqual(context.suggested_years,[2023,2027]);assert.equal(context.last_participation,'2023-06');
 assert.equal(exportYears(inactiveData.publishers[0],{...exportData,reports:[rp({month:'2023-06'}),rp({month:'2025-03',participation:'NO'})]},'2026-11-30',[],'2026-12').last_participation,'2023-06');
-context=exportYears(inactiveData.publishers[0],{...exportData,reports:[rp() ]},'2026-11-30',[],'2026-12');assert.deepEqual(context.years,[2026,2027]);
-context=exportYears(inactiveData.publishers[0],{...exportData,reports:[]},'2026-08-31',[],'2026-09');assert.deepEqual(context.years,[2026,2027],'September reference advances even when August is the last enabled report');assert(context.warnings.length);
-assert.deepEqual(exportYears(inactiveData.publishers[0],{...exportData,reports:[]},'2026-08-31',[],'2026-09',{historical:true}).years,[2025,2026]);
+context=exportYears(inactiveData.publishers[0],{...exportData,reports:[rp() ]},'2026-11-30',[],'2026-12');assert.deepEqual(context.years,[]);assert.deepEqual(context.suggested_years,[2026,2027]);
+context=exportYears(inactiveData.publishers[0],{...exportData,reports:[]},'2026-08-31',[],'2026-09');assert.deepEqual(context.suggested_years,[2026,2027],'September reference advances even when August is the last enabled report');assert(context.warnings.length);
+assert.deepEqual(exportYears(inactiveData.publishers[0],{...exportData,reports:[]},'2026-08-31',[],'2026-09',{historical:true}).suggested_years,[2025,2026]);
 assert.deepEqual(exportYears(inactiveData.publishers[0],{...exportData,reports:[]},'2026-11-30',[2022,2027],'2026-12',{manualMissing:true}).years,[2022,2027]);
 context=exportYears({...p,status:'EXPULSADO'},data,'2026-11-30',[],'2026-12');assert.equal(context.last_participation,'2026-10','Reports during expulsion cannot be last participation');
 assert.equal(S21_FOLDERS.length,9);assert.equal(buildExportPlan({...data,publishers:[{...p,status:'EXPULSADO'}]},[p.id],'2026-11-30','organized')[0].folder,'Expulsados');
