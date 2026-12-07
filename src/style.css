@@ -143,3 +143,4 @@
 .optional-export-year .field {flex:1;min-width:0;}
 .optional-export-year > button {margin-top:1.6rem;flex-shrink:0;}
 .export-settings .note-block p {margin:.35rem 0;}
+.family-editor .family-field-error{color:var(--danger,#b42318)}.family-editor [aria-invalid="true"]{border-color:var(--danger,#b42318)}.family-editor .notice[hidden]{display:none}
