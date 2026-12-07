@@ -55,8 +55,9 @@ await fs.mkdir(new URL('../../docs/evidence/',import.meta.url),{recursive:true})
 await page.screenshot({path:new URL('../../docs/evidence/v22-history-desktop.png',import.meta.url).pathname,fullPage:true});
 await dialog().getByLabel('Cerrar ventana',{exact:true}).click();
 await page.getByRole('button',{name:'Nuevo publicador',exact:true}).click();
-for(const label of ['Código','Apodo','Apellidos','Nombre completo para S-21'])assert.equal(await dialog().getByLabel(label,{exact:true}).count(),0);
+for(const label of ['Código','Apellidos','Nombre completo para S-21'])assert.equal(await dialog().getByLabel(label,{exact:true}).count(),0);
 await dialog().getByLabel('Nombres',{exact:true}).fill('Ana Lucía');await dialog().getByLabel('Apellido paterno',{exact:true}).fill('Ensayo');await dialog().getByLabel('Apellido materno',{exact:true}).fill('Sintética');
+await dialog().getByLabel(/^Apodo/).fill('Ensayo Sintética Ana Lucía');
 await dialog().getByLabel(/^Género/).selectOption('FEMENINO');await dialog().getByLabel(/^Sordo\(a\)/).check();
 await dialog().getByText('Ensayo Sintética Ana Lucía (Sorda)',{exact:true}).waitFor();
 assert.equal(await dialog().getByLabel(/^Estado congregacional/).locator('option[value="INACTIVO"]').count(),0);

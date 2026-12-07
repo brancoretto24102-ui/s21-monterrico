@@ -58,7 +58,7 @@ const admin=createService(db,owner);
 await admin.defaults();
 await pg.query("INSERT INTO s21.users(id,subject,email,name,profile_id,must_change_password,credential_state) VALUES('admin-user',$1,$2,'Administrador','admin',0,'ready')",[owner.userId,owner.email]);
 const run=(body:Row)=>pg.transaction(async tx=>{const service=createService(createDatabase(query(tx)),owner);return service.mutation(await service.actor(),body);});
-const makePerson=(id:string,group_id:string)=>({id,code:id,alias:id,names:'Prueba',surnames:'Sintética',full_name:id,gender:'MASCULINO',group_id,status:'ACTIVO',preaching_type_id:'PUB',effective_month:'2041-01'});
+const makePerson=(id:string,group_id:string)=>({id,code:id,record_alias:id,alias:id,names:'Prueba',surnames:'Sintética',full_name:id,gender:'MASCULINO',group_id,status:'ACTIVO',preaching_type_id:'PUB',effective_month:'2041-01'});
 await run({action:'save',entity:'publisher',data:makePerson('fixture-one','G1')});
 await run({action:'save',entity:'publisher',data:makePerson('fixture-two','G2')});
 const legacy=PERMISSIONS.map(([key])=>key).filter(key=>!['publishers.read','groups.read'].includes(key));

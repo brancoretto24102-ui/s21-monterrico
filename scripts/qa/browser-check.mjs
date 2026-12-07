@@ -70,6 +70,8 @@ await page.getByLabel(/^Año 2 de servicio/).selectOption(String(serviceYear(las
 for(const alias of ['Zeta Carlos 001','Arias Eva 002','Cano Ana 003','Cano Diego 004']){
  await page.getByRole('checkbox',{name:'Seleccionar '+alias,exact:true}).check();
 }
+assert.equal(await page.getByRole('checkbox',{name:'Numerar archivos según orden familiar'}).isChecked(),false);
+await page.getByRole('checkbox',{name:'Numerar archivos según orden familiar'}).check();
 await page.getByText('Vista previa del orden de los archivos',{exact:true}).click();
 const paths=await page.locator('.export-settings details li').allTextContents();
 assert.deepEqual(paths,[

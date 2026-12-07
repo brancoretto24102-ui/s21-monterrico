@@ -13,7 +13,7 @@ Ingresa con una cuenta autorizada de Monterrico: Google o Microsoft cuando esté
 - Campañas y responsabilidades con meses inclusivos y metas versionadas. Año de servicio 2026: septiembre de 2025–agosto de 2026; 2027: septiembre de 2026–agosto de 2027.
 - Correcciones autorizadas con motivo, corrección histórica de encargados en su grupo, períodos cerrados y auditoría.
 - Dashboard con filtros por año, mes, grupo, persona y tipo de predicación; horas, metas, cursos-mes, participación y estados.
-- PDF individual y ZIP masivo: nombre único del publicador, dos años por registro, corte y organización seleccionables. Plantilla y fuentes privadas disponibles solo con permiso de exportación.
+- PDF individual y ZIP masivo: apodo manual del registro, dos años por registro, corte y organización seleccionables. Plantilla y fuentes privadas disponibles solo con permiso de exportación.
 - Importación del Excel DATA/GRUPOS/HORAS con previsualización y revisión de conflictos; respaldos JSON.
 
 Los registros se administran en la base privada. Los archivos del Excel y los datos personales no se incluyen en el repositorio público.
@@ -54,7 +54,7 @@ El asesor de Supabase informa de RLS sin políticas para las tablas privadas: co
 
 ## Exportación para el superintendente
 
-Al entrar a Registros S-21 se debe elegir explícitamente Año 1 y Año 2 de servicio. Se muestran como rangos: 2025-2026 significa septiembre de 2025 a agosto de 2026, y 2026-2027 significa septiembre de 2026 a agosto de 2027. El primer registro va arriba y el segundo abajo, en A4. El nombre completo se utiliza en el formulario, las listas y NOMBRE_COMPLETO.pdf; los nombres repetidos en una carpeta llevan el código. Si se marca Sordo(a), el nombre del formulario termina en (Sordo) o (Sorda), según el sexo.
+Al entrar a Registros S-21 se debe elegir explícitamente Año 1 y Año 2 de servicio. Se muestran como rangos: 2025-2026 significa septiembre de 2025 a agosto de 2026, y 2026-2027 significa septiembre de 2026 a agosto de 2027. El primer registro va arriba y el segundo abajo, en A4. El apodo manual se utiliza dentro del registro y en APODO.pdf. Si se marca Sordo(a), tanto el nombre impreso como el archivo terminan en (Sordo) o (Sorda), según el sexo. Los apodos repetidos llevan el código para evitar sobreescrituras. Completa el apodo antes de exportar; el nombre oficial se conserva para identificar a la persona.
 
 El preset de envío crea, en orden, Grupo 1, Grupo 2, Grupo 3, Grupo 4, Grupo 5, Grupo 6, Grupo Precursores regulares, especiales y misioneros, Inactivos y Expulsados. Cada publicador aparece una vez. Los inactivos tienen prioridad sobre el tipo de predicación y la organización utiliza las vigencias al corte.
 
@@ -97,3 +97,7 @@ La ficha abre directamente todos los informes y permite volver de observaciones 
 El nombre único se forma con apellidos y nombres, sin un apodo editable independiente. Los apellidos se separan en paterno y materno; los compuestos pendientes requieren revisión. Los códigos actuales se conservan, y las altas reciben un código único generado por el sistema. La marca Sordo(a) añade (Sordo) o (Sorda) al nombre del S-21.
 
 Inactivo deja de ser una opción manual. La participación confirmada reactiva incluso cuando coincide con el mes de una antigua vigencia de inactividad. Una corrección histórica vuelve a evaluar la evidencia; los antecedentes sin respaldo se responden Sí o No en Revisión y correcciones, con motivo y auditoría. [Detalles y verificación](docs/s21-v22.md).
+
+## Novedades V2.2.1
+
+El campo **Apodo** vuelve a ser manual para los registros. Se inicia vacío para todos y no se rellena automáticamente desde nombres, apellidos ni Excel antiguo. El apodo y el sufijo Sordo/Sorda forman el mismo nombre dentro del PDF y en su archivo. La numeración es opcional y empieza desmarcada. [Detalle y pruebas](docs/s21-manual-alias.md).

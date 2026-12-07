@@ -10,26 +10,28 @@ import {buildExportPlan} from '../lib/export-plan.ts';
 process.on('uncaughtException',(e:any)=>{console.error('Publisher improvements:',e.message,e.code||'',e.where||'',e.stack);process.exit(1);});
 const pg=new PGlite();
 const files=readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')).sort();
-for(const file of files.slice(0,-1))await pg.exec(readFileSync('supabase/migrations/'+file,'utf8'));
+const identityIndex=files.findIndex(f=>f.endsWith('_s21_publisher_identity_and_system_status.sql'));
+for(const file of files.slice(0,identityIndex))await pg.exec(readFileSync('supabase/migrations/'+file,'utf8'));
 const sql=async(query:string,args:any[]=[])=>{const r=await pg.query(query,args);return r.rows as Row[];};
 const raw=async(id:string)=> (await sql('SELECT * FROM s21.publishers WHERE id=$1',[id]))[0];
 for(const [id,code,surnames] of [['old','99997','Pérez Ortiz'],['compound','71','De la Cruz Ramírez'],['single','70','Ríos']]){
  await sql("INSERT INTO s21.publishers(id,code,names,surnames,full_name,alias,gender,status,historical_since,group_id) VALUES($1,$2,'Ana María',$3,$3||' Ana María','Ana de antes','FEMENINO','ACTIVO','2024-01','G1')",[id,code,surnames]);
 }
 const operationalBefore=await sql('SELECT id,code,names,surnames,full_name,alias,status,version FROM s21.publishers ORDER BY id');
-await pg.exec(readFileSync('supabase/migrations/'+files.at(-1),'utf8'));
+await pg.exec(readFileSync('supabase/migrations/'+files[identityIndex],'utf8'));
 assert.deepEqual(await sql('SELECT id,code,names,surnames,full_name,alias,status,version FROM s21.publishers ORDER BY id'),operationalBefore,'Migration does not rename people or replace existing codes or activity');
 assert.equal((await raw('old')).paternal_surname,'Pérez');assert.equal((await raw('old')).maternal_surname,'Ortiz');
 assert.equal((await raw('compound')).surname_review_pending,1);assert.equal((await raw('compound')).paternal_surname,null);
 assert.equal((await raw('single')).maternal_surname,'');
 assert.equal(splitSurnames('De la Cruz Ramírez').pending,true);
-assert.equal(publisherView(await raw('old')).alias,publisherName(await raw('old')));
+assert.equal(publisherView(await raw('old')).full_name,publisherName(await raw('old')));
 assert.equal(publisherView(await raw('old')).legacy_alias,'Ana de antes');
 const original=await raw('old');
 assert.equal(identityValues({deaf:1},original).full_name,original.full_name,'Unrelated changes preserve the registered official name');
-assert.equal(s21PublisherName({...original,deaf:1}),'Pérez Ortiz Ana María (Sorda)');
-assert.equal(s21PublisherName({...original,deaf:1,gender:'MASCULINO'}),'Pérez Ortiz Ana María (Sordo)');
+assert.equal(s21PublisherName({...original,deaf:1}),'Ana de antes (Sorda)');
+assert.equal(s21PublisherName({...original,deaf:1,gender:'MASCULINO'}),'Ana de antes (Sordo)');
 
+for(const file of files.slice(identityIndex+1))await pg.exec(readFileSync('supabase/migrations/'+file,'utf8'));
 const owner={userId:'owner',email:'owner@example.test',displayName:'Synthetic Owner'};
 const leader={userId:'leader',email:'leader@example.test',displayName:'Synthetic Leader'};
 const assistant={userId:'assistant',email:'assistant@example.test',displayName:'Synthetic Assistant'};
@@ -39,8 +41,8 @@ for(const [who,profile] of [[owner,'admin'],[leader,'encargado'],[assistant,'aux
 const run=(body:Row,who=owner)=>pg.transaction(async tx=>{const s=service(tx,who);return s.mutation(await s.actor(),body) as Promise<Row>;});
 const save=(data:Row)=>run({action:'save',entity:'publisher',data});
 const create=(id:string,extra:Row={})=>save({id,names:'José Andrés',paternal_surname:'Prueba',maternal_surname:'Sintética',gender:'MASCULINO',group_id:'G1',preaching_type_id:'PUB',effective_month:'2024-01',...extra});
-await create('generated',{code:'USER-CODE',alias:'Independent name',full_name:'Another name'});
-assert.equal((await raw('generated')).code,'99998');assert.equal((await raw('generated')).alias,'Prueba Sintética José Andrés');
+await create('generated',{code:'USER-CODE',record_alias:'Independent name',full_name:'Another name'});
+assert.equal((await raw('generated')).code,'99998');assert.equal((await raw('generated')).alias,'Independent name');
 await Promise.all([create('next-a'),create('next-b')]);
 assert.deepEqual((await sql("SELECT code FROM s21.publishers WHERE id IN ('next-a','next-b') ORDER BY code")).map(p=>p.code),['100000','99999']);
 await assert.rejects(async()=>save({...await raw('generated'),code:'REPLACED',effective_month:'2024-01'}),/código/);
@@ -55,8 +57,8 @@ await save({...await raw('compound'),paternal_surname:'De la Cruz',maternal_surn
 assert.equal((await raw('compound')).surname_review_pending,0);
 assert.equal((await sql("SELECT * FROM s21.issues WHERE publisher_id='compound' AND state='pending'")).length,0);
 const dashboard=await root.state(await root.actor(),'masters');
-assert(dashboard.publishers.every(p=>p.alias===p.full_name),'Lists and S-21 use the same name');
-const hugeName='Árbol '.repeat(100),planData={publishers:[{...await raw('generated'),full_name:hugeName}],histories:[],reports:[],groups:[],types:DEFAULT_TYPES,catalogs:[]};
+assert(dashboard.publishers.every(p=>p.alias===(p.record_alias||p.full_name)),'Lists use the manual alias or identify unnamed records by official name');
+const hugeName='Árbol '.repeat(100),planData={publishers:[{...await raw('generated'),record_alias:hugeName,full_name:hugeName}],histories:[],reports:[],groups:[],types:DEFAULT_TYPES,catalogs:[]};
 const filename=buildExportPlan(planData,['generated'],'2026-11-30','flat')[0].filename;
 assert(Buffer.byteLength(filename)<220,'Full names produce filesystem-safe export names');
 
