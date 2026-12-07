@@ -5,7 +5,7 @@ import {createDatabase} from '../supabase/functions/s21-api/database.ts';
 import {createService} from '../supabase/functions/s21-api/service.ts';
 import {proposeAlias,suggestAlias} from '../supabase/functions/s21-api/aliases.ts';
 import {lastClosedMonth,serviceYear,today,type Row} from '../lib/domain.ts';
-import {buildExportPlan} from '../lib/export-plan.ts';
+import {buildExportPlan,serviceYearRange} from '../lib/export-plan.ts';
 
 const pg=new PGlite();
 for(const file of readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')).sort()){
@@ -88,11 +88,11 @@ const data=await exportAt(first);
 const ids=data.publishers.map((p:Row)=>p.id);
 const plan=buildExportPlan(data,ids,first,'organized',true);
 assert.deepEqual(plan.filter(r=>r.folder==='Grupo 1').map(r=>r.person.id),['outside','father','mother','child-b','child-a']);
-assert.equal(plan.find(r=>r.person.id==='elsewhere')?.path,'Grupo 3/001 - Cano Joel.pdf');
+assert.equal(plan.find(r=>r.person.id==='elsewhere')?.path,`Grupo 3/001 - Cano Joel ${serviceYearRange(plan[0].year)}.pdf`);
 assert.match(plan.find(r=>r.person.id==='pioneer')?.path,/^Grupo Precursores/);
 assert.match(plan.find(r=>r.person.id==='inactive')?.path,/^Inactivos/);
-assert.equal(buildExportPlan(data,['father'],first,'organized',false)[0].filename,'Carlos Zeta.pdf');
-assert.equal(buildExportPlan(data,['father','mother'],first,'flat',true)[0].filename,'Arias Eva.pdf');
+assert.equal(buildExportPlan(data,['father'],first,'organized',false)[0].filename,`Carlos Zeta ${serviceYearRange(plan[0].year)}.pdf`);
+assert.equal(buildExportPlan(data,['father','mother'],first,'flat',true)[0].filename,`Arias Eva ${serviceYearRange(plan[0].year)}.pdf`);
 const singleton=buildExportPlan(data,['father','outside'],first,'organized',false);
 assert.deepEqual(singleton.map(r=>r.person.id),['outside','father']);
 assert.equal((await exportAt(first,'flat')).families.length,0);

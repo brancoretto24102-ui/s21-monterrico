@@ -1,5 +1,14 @@
 # Registro de cambios
 
+## 2.3.0 — preparado para publicación
+
+- Uno o dos años seleccionados, segundo opcional y eliminable sin valores residuales.
+- Un PDF y una tarjeta por persona y periodo, con vistas previas y nombres separados.
+- ZIP con orden familiar, cancelación de selecciones obsoletas y fallos parciales identificados.
+- Validación compartida con la API, conservación de permisos y 20 suites de pruebas.
+- Ver `docs/s21-independent-pdfs.md` para resultados, límites y reversión.
+
+
 ## 2.1.0
 
 - Semáforo central de recepción, contadores, filtros y cambios sin guardar separados del borrador persistido.

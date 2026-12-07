@@ -14,6 +14,6 @@ export function exportYears(person:Row,data:Row,cutoff:string,manual:number[],as
  const lastYear=last?serviceYear(last):reference;
  const override=special&&!last&&options.manualMissing&&manual.length===2;
  if(override)warnings.push('Años seleccionados manualmente por un usuario autorizado; no establecen una fecha de última predicación.');
- const years=override?manual:special?[lastYear<reference?lastYear:reference-1,reference]:manual;
- return {status,last_participation:last,years,cutoff,warnings};
+ const suggested_years=override?manual:special?[lastYear<reference?lastYear:reference-1,reference]:manual;
+ return {status,last_participation:last,years:[...manual],suggested_years,cutoff,warnings};
 }

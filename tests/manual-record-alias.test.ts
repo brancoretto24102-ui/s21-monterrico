@@ -4,7 +4,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {createDatabase} from '../supabase/functions/s21-api/database.ts';
 import {createService} from '../supabase/functions/s21-api/service.ts';
 import {publisherView,recordAlias,s21PublisherName} from '../supabase/functions/s21-api/publisher-identity.ts';
-import {buildExportPlan} from '../lib/export-plan.ts';
+import {buildExportPlan,serviceYearRange} from '../lib/export-plan.ts';
 import {lastClosedMonth,serviceYear,type Row} from '../lib/domain.ts';
 
 process.on('uncaughtException',(e:any)=>{console.error('Manual record alias:',e.message,e.code||'',e.stack);process.exit(1);});
@@ -39,7 +39,7 @@ assert.equal(s21PublisherName(publisherView(await person('beta'))),'Ensayo Beta 
 assert.equal(s21PublisherName(publisherView(await person('gamma'))),'Prueba Gamma');
 let data=await root.state(await root.actor());
 let plan=buildExportPlan(data,['alpha','beta','gamma'],cutoff,'flat',false,[year-1,year]);
-assert.deepEqual(plan.map(p=>p.filename).sort(),['Ensayo Beta (Sorda).pdf','Prueba Alfa (Sordo).pdf','Prueba Gamma.pdf'].sort());
+assert.deepEqual(plan.map(p=>p.filename).sort(),['Ensayo Beta (Sorda)','Prueba Alfa (Sordo)','Prueba Gamma'].flatMap(name=>[year-1,year].map(y=>`${name} ${serviceYearRange(y)}.pdf`)).sort());
 await save('alpha',{names:'Otros nombres oficiales'});
 assert.equal(recordAlias(publisherView(await person('alpha'))),'Prueba Alfa','Changing official names does not overwrite the manual alias');
 await save('alpha',{record_alias:'Prueba Alfa (Sorda)',gender:'MASCULINO'});
@@ -62,6 +62,6 @@ assert.equal((await person('alpha')).alias,'Prueba Alfa','A current backup prese
 await run({action:'save',entity:'publisher',data:{id:'new',names:'Nombres',paternal_surname:'Paterno',maternal_surname:'Materno',gender:'MASCULINO',group_id:'G1'}});
 assert.equal((await person('new')).alias,'','New publishers also start without an invented alias');
 await run({action:'save',entity:'publisher',data:{id:'long',names:'Nombres',paternal_surname:'Paterno',gender:'MASCULINO',group_id:'G1',record_alias:'Á'.repeat(160),deaf:1}});
-const longPlan=buildExportPlan(await root.state(await root.actor()),['long'],cutoff,'flat');assert(longPlan[0].filename.endsWith('(Sordo).pdf'));assert(Buffer.byteLength(longPlan[0].filename)<220);
+const longPlan=buildExportPlan(await root.state(await root.actor()),['long'],cutoff,'flat');assert(longPlan[0].filename.endsWith(`(Sordo) ${serviceYearRange(longPlan[0].year)}.pdf`));assert(Buffer.byteLength(longPlan[0].filename)<220);
 await pg.close();
 console.log('PASS: blank manual aliases, private audit and identity preservation, official-name independence, matching PDF names and filenames, Sordo/Sorda/omitted suffix, collisions, backup/import preservation and empty-alias export guard.');

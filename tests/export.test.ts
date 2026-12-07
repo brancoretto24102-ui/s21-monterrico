@@ -7,10 +7,10 @@ assert.equal(plan.length,ids.length);assert.equal(new Set(plan.map(p=>p.path.toL
 assert.deepEqual([...new Set(plan.map(r=>r.folder))],S21_FOLDERS);
 assert.equal(plan.at(-1)?.folder,'Expulsados');assert.equal(folderFor(data.publishers[1],data,'2026-10-31','organized'),'Inactivos');
 assert(plan.filter(p=>p.folder===S21_FOLDERS[6]).every(p=>['PR','PE','MIS'].includes(p.person.preaching_type_id)));
-assert(plan.filter(p=>['1','2'].includes(p.person.id)).every(p=>p.filename.endsWith(` - ${p.person.code}.pdf`)));
-assert.equal(plan.find(p=>p.person.id==='P1')?.filename,'P1.pdf');
+assert(plan.filter(p=>['1','2'].includes(p.person.id)).every(p=>p.filename.includes(` - ${p.person.code} `)));
+assert.equal(plan.find(p=>p.person.id==='P1')?.filename,`P1 ${serviceYearRange(plan[0].year)}.pdf`);
 assert.equal(serviceYearRange(2026),'2025-2026');assert.equal(serviceYearRange(2027),'2026-2027');
-assert(validateExportYears([0,0]));assert(validateExportYears([2026,2026]));assert(validateExportYears([2027,2026]));assert.equal(validateExportYears([2026,2027]),'');
+assert(validateExportYears([0,0]));assert(validateExportYears([2026,2026]));assert.equal(validateExportYears([2027,2026]),'');assert.equal(validateExportYears([2026]),'');assert(validateExportYears([]));assert(validateExportYears([2025,2026,2027]));assert.equal(validateExportYears([2026,2027]),'');
 assert.throws(()=>buildExportPlan(data,['INEXISTENTE'],'2026-10-31','organized'),/Actualiza/);
 assert.throws(()=>folderFor(person('FALLECIDO','G1','PUB','FALLECIDO'),data,'2026-10-31','organized'),/otros estados/);
 const historical={...data,histories:[{publisher_id:'P1',kind:'preaching',value:'PR',start_month:'2026-09',end_month:'2026-10'}]};

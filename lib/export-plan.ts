@@ -1,3 +1,5 @@
+import {validateExportYears} from '../supabase/functions/s21-api/export-selection.ts';
+export {validateExportYears,selectedExportYears} from '../supabase/functions/s21-api/export-selection.ts';
 import {publisherView,s21PublisherName,s21NameSuffix,recordAlias} from '../supabase/functions/s21-api/publisher-identity.ts';
 import {exportYears} from '../supabase/functions/s21-api/export-years.ts';
 import {type Row,valueAt,currentMonth,serviceYear} from './domain.ts';
@@ -6,11 +8,6 @@ export const S21_FOLDERS=[...Array.from({length:6},(_,i)=>`Grupo ${i+1}`),'Grupo
 export const serviceYearRange=(year:number)=>`${year-1}-${year}`;
 export const safeFileName=(s:string)=>s.replace(/[<>:"/\\|?*\x00-\x1f]/g,' ').replace(/[. ]+$/,'').trim();
 const fileBase=(name:string,suffix='')=>{let result='';for(const char of safeFileName(name)){if(new TextEncoder().encode(result+char+suffix).length>180)break;result+=char;}return result.trim()+suffix;};
-export function validateExportYears(years:number[]){
- if(years.length!==2||years.some(y=>!Number.isInteger(y)||y<1901||y>2100))return 'Selecciona el año 1 y el año 2 de servicio antes de continuar.';
- if(years[1]<=years[0])return 'El año 2 de servicio debe ser posterior al año 1.';
- return '';
-}
 export function folderFor(p:Row,data:Row,cutoff:string,mode:string){
  const at=cutoff.slice(0,7),status=valueAt(p,'status',at,data.histories),type=valueAt(p,'preaching',at,data.histories),group=data.groups.find((g:Row)=>g.id===valueAt(p,'group',at,data.histories))?.name||'Sin grupo';
  if(mode==='flat')return '';
@@ -56,7 +53,8 @@ function familyOrder(rows:Row[],families:Row[]) {
  return [...blocks.values()].sort((a,b)=>alphabet.compare(a.key,b.key)||comparePeople(a.rows[0],b.rows[0]))
   .flatMap(block=>block.rows);
 }
-export function buildExportPlan(data:Row,ids:string[],cutoff:string,mode:string,numbered=false,years:number[]=[serviceYear(currentMonth())-1,serviceYear(currentMonth())]):Row[]{
+export function buildExportPlan(data:Row,ids:string[],cutoff:string,mode:string,numbered=false,years:number[]=[serviceYear(currentMonth())]):Row[]{
+ const error=validateExportYears(years);if(error)throw Error(error);
  const wanted=new Set(ids);
  const histories=new Map<string,Row[]>();
  for(const history of data.histories){
@@ -71,7 +69,7 @@ export function buildExportPlan(data:Row,ids:string[],cutoff:string,mode:string,
   s21PublisherName(person);
   const scoped={...data,histories:histories.get(person.id)??[],reports:reports.get(person.id)??[]};
   const context=data.export_context?.[person.id]||exportYears(person,scoped,cutoff,years,currentMonth(),data.export_options);
-  return {person,...context,years:['INACTIVO','EXPULSADO'].includes(context.status)?context.years:years,
+  return {person,...context,years:[...years],
    folder:folderFor(person,scoped,cutoff,mode),base:fileBase(recordAlias(person),s21NameSuffix(person))};
  });
  if(rows.length!==wanted.size||new Set(rows.map(r=>r.person.id)).size!==rows.length)throw Error('Hay publicadores que ya no están disponibles. Actualiza la selección.');
@@ -85,17 +83,19 @@ export function buildExportPlan(data:Row,ids:string[],cutoff:string,mode:string,
   duplicates.set(k,(duplicates.get(k)||0)+1);
   counts.set(r.folder,(counts.get(r.folder)||0)+1);
  }
- return ordered.map(r=>{
-  let name=duplicates.get(key(r.folder,r.base))!>1?`${r.base} - ${r.person.code}`:r.base;
+ return ordered.flatMap(r=>{
+  let name=duplicates.get(key(r.folder,r.base))!>1?`${r.base} - ${safeFileName(String(r.person.code))}`:r.base;
   if(numbered&&mode==='organized'){
    const position=(positions.get(r.folder)??0)+1;
    positions.set(r.folder,position);
    const width=Math.max(3,String(counts.get(r.folder)).length);
    name=`${String(position).padStart(width,'0')} - ${name}`;
   }
-  const candidate=name;let n=2;
-  while(used.has(key(r.folder,name)))name=`${candidate} - ${n++}`;
-  used.add(key(r.folder,name));
-  return {...r,filename:`${name}.pdf`,path:`${r.folder?r.folder+'/':''}${name}.pdf`};
+  return years.map(year=>{
+   const candidate=`${name} ${serviceYearRange(year)}`;let unique=candidate,n=2;
+   while(used.has(key(r.folder,unique)))unique=`${candidate} - ${n++}`;
+   used.add(key(r.folder,unique));const filename=`${unique}.pdf`;
+   return {...r,year,years:[year],filename,path:`${r.folder?r.folder+'/':''}${filename}`};
+  });
  });
 }
