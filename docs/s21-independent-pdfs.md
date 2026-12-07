@@ -34,7 +34,7 @@ El primer selector empieza sin elegir. El segundo solo aparece al pulsar Agregar
 
 Eliminar el segundo no altera datos almacenados. Las consultas omiten su parámetro. Cada operación guarda la selección que la originó; si cambia durante la preparación, no se entrega una descarga obsoleta. Las respuestas tardías de contexto y vista previa se descartan y las URL temporales se liberan al cambiar de documento o cerrar la vista.
 
-Los años elegidos se aplican también a inactivos y expulsados autorizados. Los años históricos sugeridos ya no añaden documentos automáticamente. La última participación confirmada se sigue calculando en el backend antes de filtrar los informes devueltos.
+Se retiraron los dos controles antiguos de elección automática y excepción manual, ya que los selectores explícitos gobiernan ahora todos los periodos. La API conserva las opciones anteriores por compatibilidad. Los años elegidos se aplican también a inactivos y expulsados autorizados. Los años históricos sugeridos ya no añaden documentos automáticamente. La última participación confirmada se sigue calculando en el backend antes de filtrar los informes devueltos.
 
 ## PDF, nombres y ZIP
 
