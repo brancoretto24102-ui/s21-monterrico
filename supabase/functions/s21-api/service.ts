@@ -1,4 +1,4 @@
-import {publisherView,identityValues} from './publisher-identity.ts';
+import {publisherView,identityValues,recordAlias} from './publisher-identity.ts';
 import {exportYears} from './export-years.ts';
 import {familyService,validDate} from './families.ts';
 import {proposeAlias} from './aliases.ts';
@@ -22,7 +22,7 @@ async function aliases(a:Row,input?:Row) {
  const people=await rows('SELECT id,code,alias,names,surnames,full_name,version FROM publishers ORDER BY code');
  const candidates=people.map(p=>({id:p.id,code:p.code,alias:p.alias,version:p.version,...proposeAlias(p)}));
  if(!input)return candidates;
- throw new ApiError('El nombre se genera desde nombres y apellidos; edita la ficha para corregirlo.');
+ throw new ApiError('El apodo se edita manualmente en la ficha del publicador.');
 }
 
 async function readFeature(a:Row,query:URLSearchParams) {
@@ -205,7 +205,9 @@ async function saveEntity(a:Row,entity:string,input:Row){
   const start=input.effective_month||currentMonth();if(!validateMonth(start))throw new ApiError('Selecciona un mes de vigencia válido.');
   if(existing&&input.code!==undefined&&input.code!==existing.code)throw new ApiError('El código único lo administra el sistema.');
   if(values.deaf!==undefined&&![0,1,true,false].includes(values.deaf))throw new ApiError('Selecciona Sí o No en Sordo(a).');
+  if(Object.hasOwn(input,'record_alias'))values.alias=input.record_alias;
   Object.assign(values,identityValues(values,existing));
+  if(values.alias.length>160)throw new ApiError('El apodo admite hasta 160 caracteres.');
   if(!values.names||!values.surnames||!['MASCULINO','FEMENINO'].includes(values.gender||existing?.gender))throw new ApiError('Completa nombres, apellidos y sexo.');
   if(!existing){values.historical_since=start;if(values.status==='INACTIVO')throw new ApiError('La inactividad la determina el sistema mediante los informes.');values.status=values.status||'ACTIVO';}
   if(values.baptized===0)values.baptism_date=null;
@@ -346,6 +348,8 @@ async function mutation(a:Row,b:Row){
   const selected=new Set(ids);
   const available=new Set(data.publishers.map(p=>p.id));
   if(ids.some(id=>!available.has(id)))throw new ApiError('La selección contiene personas fuera de tu ámbito.',403);
+  const missingAlias=data.publishers.filter(p=>selected.has(p.id)&&!recordAlias(p));
+  if(missingAlias.length)throw new ApiError(`Completa el apodo en la ficha antes de exportar: ${missingAlias.slice(0,3).map(p=>p.full_name||p.code).join(', ')}${missingAlias.length>3?` y ${missingAlias.length-3} más`:''}.`);
   if(b.mode){
    data.publishers=data.publishers.filter(p=>selected.has(p.id));
    data.histories=data.histories.filter(h=>selected.has(h.publisher_id));
@@ -388,6 +392,7 @@ async function importChunk(a:Row,b:Row){
    const matches=await rows('SELECT * FROM publishers WHERE id=? OR code=? OR legacy_code=?',[row.id,sourceCode,sourceCode]);
    if(matches.length>1)throw new ApiError('El identificador y el código de origen corresponden a personas distintas. Revisa la importación.',409);
    const existing=matches[0];if(existing)await publisherScope(a,existing);
+   row.alias=Object.hasOwn(row,'record_alias')?row.record_alias:existing?.alias||'';
    Object.assign(row,identityValues(row,existing));
    row.id=existing?.id||row.id;
    row.code=existing?.code||(await one('SELECT s21.next_publisher_code() AS code'))!.code;

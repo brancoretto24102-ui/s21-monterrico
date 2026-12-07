@@ -1,0 +1,18 @@
+{
+  "browser": "158.0.8127.0",
+  "checks": [
+    "All record aliases initially blank",
+    "Empty-alias export guard",
+    "Manual input independent of official names",
+    "PDF name equals filename for Sordo, Sorda and unmarked",
+    "Preview download uses the same alias and suffix",
+    "No default numbering prefix",
+    "Mobile form fits viewport"
+  ],
+  "downloads": [
+    "Ensayo Uno (Sordo).pdf",
+    "Ensayo Dos (Sorda).pdf",
+    "Ensayo Tres.pdf"
+  ],
+  "errors": []
+}

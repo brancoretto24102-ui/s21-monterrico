@@ -8,7 +8,7 @@ export function splitSurnames(value:unknown){
  if(names.length===2&&!names.some(n=>particles.has(n.toLocaleUpperCase('es'))))return {paternal_surname:names[0],maternal_surname:names[1],pending:false};
  return {paternal_surname:null,maternal_surname:null,pending:true};
 }
-/** Lists, filenames and the PDF share this identity. Old aliases remain only as legacy search references. */
+/** Official identity stays separate from the manual alias used in S-21. */
 export function publisherName(person:Row){
  if(clean(person.full_name))return clean(person.full_name);
  if(person.paternal_surname!=null){
@@ -16,13 +16,17 @@ export function publisherName(person:Row){
  }
  return [person.surnames,person.names].map(clean).filter(Boolean).join(' ')||clean(person.alias)||clean(person.code);
 }
+export const cleanRecordAlias=(value:unknown)=>clean(value).replace(/(?:\s*\((?:sordo|sorda)\))+\s*$/i,'').trim();
+export const recordAlias=(person:Row)=>cleanRecordAlias(Object.hasOwn(person,'record_alias')?person.record_alias:person.alias);
+export const s21NameSuffix=(person:Row)=>person.deaf===true||person.deaf===1?` (${person.gender==='FEMENINO'?'Sorda':'Sordo'})`:'';
 export function s21PublisherName(person:Row){
- const name=publisherName(person);
- return person.deaf===true||person.deaf===1?`${name} (${person.gender==='FEMENINO'?'Sorda':'Sordo'})`:name;
+ const name=recordAlias(person);
+ if(!name)throw Error(`Completa el apodo de ${publisherName(person)||person.code} antes de generar su registro S-21.`);
+ return name+s21NameSuffix(person);
 }
 export function publisherView(person:Row):Row{
- const name=publisherName(person);
- return {...person,legacy_alias:person.legacy_alias||person.alias,alias:name,full_name:name,display_name:name};
+ const name=publisherName(person),manual=recordAlias(person);
+ return {...person,legacy_alias:person.legacy_alias||person.alias,record_alias:manual,alias:manual||name,full_name:name,display_name:manual||name};
 }
 export function identityValues(input:Row,existing?:Row){
  const person={...existing,...input};
@@ -35,6 +39,7 @@ export function identityValues(input:Row,existing?:Row){
  const names=clean(person.names);
  const changed=!existing||names!==clean(existing.names)||surnames!==clean(existing.surnames);
  const full_name=changed?[surnames,names].filter(Boolean).join(' '):publisherName(existing);
- return {names,paternal_surname:paternal??null,maternal_surname:maternal??null,surnames,full_name,alias:full_name,
+ const alias=cleanRecordAlias(Object.hasOwn(input,'alias')?input.alias:existing?.alias);
+ return {names,paternal_surname:paternal??null,maternal_surname:maternal??null,surnames,full_name,alias,
   surname_review_pending:paternal==null?1:0,deaf:person.deaf===true||person.deaf===1?1:0};
 }

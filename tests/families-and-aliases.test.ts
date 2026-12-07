@@ -34,7 +34,7 @@ const read=async(view:string,who=owner,params:Row={})=>{
 };
 const save=(data:Row,who=owner)=>mutate({action:'family-save',data},who) as Promise<Row>;
 async function publisher(id:string,group_id:string,alias:string,names:string,surnames:string,preaching_type_id='PUB',status='ACTIVO'){
- const result=await mutate({action:'save',entity:'publisher',data:{id,group_id,names,surnames,
+ const result=await mutate({action:'save',entity:'publisher',data:{id,group_id,names,surnames,record_alias:alias,
   full_name:surnames+' '+names,preaching_type_id,status:'ACTIVO',gender:'MASCULINO',effective_month:'2024-01'}});
  if(status==='INACTIVO'){await root.statement("UPDATE publishers SET status='INACTIVO' WHERE id=?",[id]).run();await root.statement("UPDATE histories SET value='INACTIVO' WHERE publisher_id=? AND kind='status'",[id]).run();}
  if(alias!==surnames+' '+names)await root.statement('UPDATE publishers SET alias=?,legacy_alias=? WHERE id=?',[alias,alias,id]).run();
@@ -91,7 +91,7 @@ assert.deepEqual(plan.filter(r=>r.folder==='Grupo 1').map(r=>r.person.id),['outs
 assert.equal(plan.find(r=>r.person.id==='elsewhere')?.path,'Grupo 3/001 - Cano Joel.pdf');
 assert.match(plan.find(r=>r.person.id==='pioneer')?.path,/^Grupo Precursores/);
 assert.match(plan.find(r=>r.person.id==='inactive')?.path,/^Inactivos/);
-assert.equal(buildExportPlan(data,['father'],first,'organized',false)[0].filename,'Zeta Carlos.pdf');
+assert.equal(buildExportPlan(data,['father'],first,'organized',false)[0].filename,'Carlos Zeta.pdf');
 assert.equal(buildExportPlan(data,['father','mother'],first,'flat',true)[0].filename,'Arias Eva.pdf');
 const singleton=buildExportPlan(data,['father','outside'],first,'organized',false);
 assert.deepEqual(singleton.map(r=>r.person.id),['outside','father']);
@@ -129,7 +129,7 @@ assert.equal(suggestAlias('De la Cruz Ñúñez','José Andrés'),'De la Cruz Ñ�
 const aliases=(await read('aliases')).aliases as Row[];
 const proposed=aliases.find(a=>a.id==='father')!;
 assert.equal(proposed.proposed,'Zeta Carlos');
-await assert.rejects(()=>mutate({action:'aliases-apply',changes:[{id:proposed.id,version:proposed.version}]}),/nombre se genera/);
+await assert.rejects(()=>mutate({action:'aliases-apply',changes:[{id:proposed.id,version:proposed.version}]}),/edita manualmente/);
 const alias=await root.one('SELECT alias FROM publishers WHERE id=?',['father']);
 assert.equal(alias?.alias,'Carlos Zeta');
 assert.equal((await root.rows('SELECT * FROM alias_changes WHERE publisher_id=?',['father'])).length,0);
@@ -147,10 +147,10 @@ const importedPublisher=(await root.rows('SELECT * FROM publishers WHERE id=?',[
 const familyLinks=await root.rows('SELECT * FROM family_members ORDER BY family_id,publisher_id');
 const importJob=await root.importChunk(await root.actor(),{action:'start',filename:'Synthetic.xlsx',summary:{}});
 await root.importChunk(await root.actor(),{action:'chunk',job:importJob.id,entity:'publishers',rows:[{...importedPublisher,alias:'Carlos Zeta'}]});
-assert.equal((await root.one('SELECT alias FROM publishers WHERE id=?',['father']))?.alias,importedPublisher.full_name);
+assert.equal((await root.one('SELECT alias FROM publishers WHERE id=?',['father']))?.alias,importedPublisher.alias);
 assert.deepEqual(await root.rows('SELECT * FROM family_members ORDER BY family_id,publisher_id'),familyLinks);
 await assert.rejects(()=>save({...base,name:'Overlap',effective_on:first,members:[member('child-b','daughter')]}),/precede|superpone/);
 await mutate({action:'save',entity:'publisher',data:{id:'generated-alias',code:'generated-alias',names:'José Andrés',surnames:'Del Valle',full_name:'Del Valle José Andrés',gender:'MASCULINO',group_id:'G1'}});
-assert.equal((await root.one('SELECT alias FROM publishers WHERE id=?',['generated-alias']))?.alias,'Del Valle José Andrés');
+assert.equal((await root.one('SELECT alias FROM publishers WHERE id=?',['generated-alias']))?.alias,'');
 await pg.close();
 console.log('PASS: familias, roles, alcance, vigencias, traslado, desactivación, reactivación, orden, numeración, apodos y dashboard diferido.');

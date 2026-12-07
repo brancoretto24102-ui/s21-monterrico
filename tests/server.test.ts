@@ -19,7 +19,7 @@ await service.statement('INSERT INTO users(id,subject,email,name,profile_id) VAL
 const a=await service.actor();
 const run=(who:any,body:any)=>pg.transaction(async tx=>{const s=createService(createDatabase(query(tx)),who);return s.mutation(await s.actor(),body);});
 const save=(entity:string,data:any)=>run(identity,{action:'save',entity,data});
-const makePublisher=(id:string,group:string)=>({id,code:id,names:'Prueba',surnames:'Sintética',full_name:`Prueba ${id}`,alias:id,gender:'MASCULINO',group_id:group,preaching_type_id:'PUB',status:'ACTIVO',role:'HERMANO',baptized:1,effective_month:'2025-09'});
+const makePublisher=(id:string,group:string)=>({id,code:id,record_alias:id,names:'Prueba',surnames:'Sintética',full_name:`Prueba ${id}`,alias:id,gender:'MASCULINO',group_id:group,preaching_type_id:'PUB',status:'ACTIVO',role:'HERMANO',baptized:1,effective_month:'2025-09'});
 await save('publisher',makePublisher('P1','G1'));await save('publisher',makePublisher('P2','G2'));
 await service.statement('INSERT INTO users(id,subject,email,name,profile_id,groups_json) VALUES(?,?,?,?,?,?)',['leader-user','leader-auth','leader@example.test','Encargado','encargado','["G1"]']).run();
 const leader={userId:'leader-auth',email:'leader@example.test',displayName:'Encargado'};
@@ -47,7 +47,7 @@ await assert.rejects(()=>service.statement('INSERT INTO histories(id,publisher_i
 await assert.rejects(()=>run(leader,{action:'export',ids:['P2'],years:[2026,2027],cutoff:'2026-11-16'}),/fuera/);
 const p=await service.one('SELECT * FROM publishers WHERE id=?',['P1']);
 await assert.rejects(()=>save('publisher',{...p,alias:'Fallo concurrente',version:0}),/Otro usuario/);
-assert.equal((await service.one('SELECT * FROM publishers WHERE id=?',['P1']))!.alias,'Sintética Prueba');
+assert.equal((await service.one('SELECT * FROM publishers WHERE id=?',['P1']))!.alias,'P1');
 await save('profile',{id:'restricted',name:'Sin comentarios',permissions:JSON.stringify(['dashboard','groups.all','masters.read'])});
 await service.statement('INSERT INTO users(id,subject,email,name,profile_id) VALUES(?,?,?,?,?)',['restricted-user','restricted-auth','restricted@example.test','Consulta limitada','restricted']).run();
 const rs=createService(db,{userId:'restricted-auth',email:'restricted@example.test',displayName:'Consulta'});
