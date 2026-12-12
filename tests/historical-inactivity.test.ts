@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import {inactivityOverview,historicalInactivityProposals,inclusiveMonths} from '../supabase/functions/s21-api/inactivity.ts';
+import {type Row,nextMonth,currentMonth,lastClosedMonth} from '../lib/domain.ts';
+import {prepareImport} from '../lib/importer.ts';
+const person:Row={id:'p',code:'SYNTHETIC',alias:'Prueba sintética',status:'INACTIVO',group_id:'G1',historical_since:'2026-11',version:1};
+const history=(start:string,origin='manual',value='INACTIVO',extra:Row={})=>({id:'h-'+start,publisher_id:'p',kind:'status',value,start_month:start,origin,unverified:0,...extra});
+const report=(month:string,participation='NO',extra:Row={})=>({publisher_id:'p',month,participation,state:'submitted',quality:'[]',...extra});
+const months=(start:string,n:number)=>{const out:string[]=[];for(let i=0,m=start;i<n;i++,m=nextMonth(m))out.push(m);return out;};
+const overview=(hs:Row[],rs:Row[]=[],p:Row=person,cut='2026-11')=>inactivityOverview({publishers:[p],histories:hs,reports:rs},cut)[0];
+let row=overview([history('2025-05')]);
+assert.equal(row.inactivity_since,'2025-05');assert.equal(row.inactivity_months,19,'Validated history survives missing reports');
+const eight=[report('2026-03','SI'),...months('2026-04',8).map(m=>report(m))];
+row=overview([history('2026-09','automatic')],eight);
+assert.equal(row.consecutive,8);assert.equal(row.sequence_start,'2026-04');assert.equal(row.inactivity_since,'2026-09');assert.equal(row.inactivity_months,3);
+assert.equal(row.last_participation,'2026-03');assert(row.boundary_conflict);assert.equal(row.proposed_inactivity_since,'2026-09');
+row=overview([history('2026-11','excel',undefined,{notes:'Dato vigente al importar. Los meses anteriores sin evidencia se señalan para revisión.'})],eight);
+assert.equal(row.inactivity_since,null);assert.equal(row.inactivity_months,null);assert.equal(row.observed_inactive_since,'2026-11');assert.equal(row.minimum_inactivity_months,1);
+assert.equal(row.proposed_inactivity_since,'2026-09');assert.equal(row.proposal_exact,true);assert.equal(row.consecutive,8,'Evidence before historical_since is counted without mutating it');
+assert.equal(person.historical_since,'2026-11');
+for(const origin of ['excel','automatic_baseline','automatic_reconstruction'])assert.equal(overview([history('2026-11',origin)]).inactivity_months,null);
+assert.equal(overview([history('2026-11','manual',undefined,{unverified:1})]).inactivity_months,null);
+assert.equal(overview([history('2026-11','reviewed_baseline',undefined,{notes:'Dato vigente al importar. Confirmado estado, no fecha inicial.'})]).inactivity_months,null);
+row=overview([history('2026-11','excel')],months('2024-09',27).map(m=>report(m)));
+assert.equal(row.consecutive,27);assert.equal(row.proposed_inactivity_since,'2025-02');assert.equal(row.proposal_exact,false,'A left-censored sequence cannot establish an exact episode start');
+for(const extra of [{state:'draft'},{quality:'["duplicado_conflictivo"]'},{quality:'broken'},{participation:null}]){
+ row=overview([history('2026-11','excel')],eight.map(r=>r.month==='2026-08'?{...r,...extra}:r));
+ assert.equal(row.consecutive,3);assert.equal(row.proposed_inactivity_since,null);assert(row.pending.includes('2026-08'));
+}
+row=overview([history('2026-11','excel')],eight.filter(r=>r.month!=='2026-08'));assert.equal(row.consecutive,3);
+row=overview([history('2026-02','automatic')],months('2025-09',6).map(m=>report(m)),person,'2026-02');assert.equal(row.consecutive,6);assert.equal(row.inactivity_months,1);
+row=overview([history('2025-02','automatic',undefined,{end_month:'2025-08'}),history('2025-09','automatic','ACTIVO',{end_month:'2026-05'}),history('2026-06','automatic')],
+ [...months('2024-09',6).map(m=>report(m)),report('2025-09','SI'),...months('2026-01',11).map(m=>report(m))]);
+assert.equal(row.inactivity_since,'2026-06');assert.equal(row.inactivity_months,6);assert.equal(row.last_reactivation,'2025-09');
+row=overview([history('2025-05'),history('2026-01','manual','ACTIVO')],[],person,'2025-11');assert.equal(row.inactivity_months,7);assert.equal(row.last_reactivation,null);
+row=overview([history('2026-09','automatic')],eight.map(r=>r.month==='2026-05'?{...r,state:'draft'}:r));assert.equal(row.inactivity_since,null);assert.match(row.certainty,/Contradicción/);
+row=overview([history('2025-05','reviewed_baseline')],[report('2026-11','SI')]);assert.equal(row.status,'INACTIVO');assert.equal(row.inactivity_since,null);assert.match(row.certainty,/Contradicción/);
+assert.equal(overview([history('2026-11','excel')]).sequence_known,false);
+assert.equal(overview([history('2026-11','excel')],[report('2026-11','SI')]).sequence_known,true);
+assert.equal(inactivityOverview({publishers:[{...person,status:'EXPULSADO'}],histories:[],reports:eight}).length,0);
+assert.equal(inactivityOverview({publishers:[person],histories:[],reports:eight,actor:{permissions:[],groups:['G2']}}).length,0);
+const data={publishers:[person],histories:[history('2026-11','excel')],reports:eight},snapshot=JSON.stringify(data);
+assert.equal(historicalInactivityProposals(data,'2026-11')[0].read_only,true);assert.equal(JSON.stringify(data),snapshot);
+assert.equal(inclusiveMonths('2025-12','2026-01'),2);assert.equal(inclusiveMonths('2026-01','2025-12'),null);
+// The importer's preview must enforce the same prior-month boundary as the API.
+const sheets=(month:string)=>({DATA:[['CODIGO','NOMBRES','APELLIDO PATERNO','APELLIDO MATERNO','APELLIDOS Y NOMBRES','ESTADO','GENERO','PREDICACION'],['1','Prueba','Sintética','','Sintética Prueba','INACTIVO','MASCULINO','NORMAL']],GRUPOS:[['CODIGO','GRUPO','ESTADO','APELLIDOS Y NOMBRES'],['1','G1','INACTIVO','Sintética Prueba']],HORAS:[['CODIGO','MES','Priv','PARTICIPACIÓN'],['1',month+'-01','NORMAL','NO']]});
+assert.throws(()=>prepareImport(sheets(currentMonth())),/mes anterior/);
+const imported=prepareImport(sheets(lastClosedMonth()));assert.equal(imported.histories.find(h=>h.kind==='status')?.unverified,1);
+assert(imported.issues.some(i=>i.kind==='history_boundary'));
+const withHistory=prepareImport(sheets(lastClosedMonth()),{publishers:[{...person,code:'1'}],histories:[history('2025-05')]});assert(!withHistory.histories.some(h=>h.kind==='status'),'Reimports never overwrite an existing status episode');
+console.log('PASS: exact and observed inactivity, 19/8/3 months, full evidence, left censoring, interruptions, calendar boundaries, episodes, contradictions, protected states, scope, read-only proposals and import cutoff.');

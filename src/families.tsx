@@ -1,8 +1,9 @@
-import {useEffect,useMemo,useState,type FormEvent} from 'react';
+import {useEffect,useId,useMemo,useRef,useState,type FormEvent} from 'react';
 import {apiRequest} from './api';
 import {PublisherSearch} from './publisher-search';
 import {can,inScope,today,type Row} from '../lib/domain';
 import {FAMILY_ROLES,type Family,type Member,type FamilyRole} from '../supabase/functions/s21-api/families';
+import {familyFormErrors,type FamilyFormField} from '../lib/family-form';
 
 const collator=new Intl.Collator('es',{sensitivity:'base'});
 const normalize=(value:string)=>value.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('es');
@@ -148,10 +149,15 @@ export default function FamiliesPanel({data,notify,publisherId,onClose,onDirtyCh
  </>;
 }
 
-function FamilyEditor({value,people,busy,editable,cancel,save}:{
+export function FamilyEditor({value,people,busy,editable,cancel,save}:{
  value:Family;people:Row[];busy:boolean;editable:boolean;cancel:()=>void;save:(family:Family,reason:string)=>Promise<void>;
 }){
  const [f,setF]=useState(value),[childQuery,setChildQuery]=useState(''),[childRole,setChildRole]=useState<'son'|'daughter'|''>(''),[reason,setReason]=useState('');
+ const [attempt,setAttempt]=useState(0),errorSummary=useRef<HTMLDivElement>(null),id=useId();
+ const errors=attempt?familyFormErrors(f,reason,today()):{};
+ const errorId=(field:FamilyFormField)=>id+'-'+field+'-error';
+ const errorFor=(field:FamilyFormField)=>errors[field]&&<small className="family-field-error" id={errorId(field)}>{errors[field]}</small>;
+ useEffect(()=>{if(attempt)errorSummary.current?.focus();},[attempt]);
  const parentOptions=(role:FamilyRole)=>[
   {value:'',label:role==='father'?'Sin padre registrado':'Sin madre registrada'},
   ...people.filter(p=>!f.members.some(m=>m.publisher_id===p.id&&m.role!==role))
@@ -159,23 +165,38 @@ function FamilyEditor({value,people,busy,editable,cancel,save}:{
  ];
  const children=people.filter(p=>!f.members.some(m=>m.publisher_id===p.id&&['father','mother'].includes(m.role))&&normalize(personText(p)).includes(normalize(childQuery.trim())));
  const options=Object.entries(FAMILY_ROLES).map(([key,label])=><option key={key} value={key}>{label}</option>);
- function submit(e:FormEvent){e.preventDefault();void save(f,reason);}
+ function submit(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();
+  if(busy||!editable)return;
+  // Read the submitted controls too: browser autofill can precede React's change event.
+  const fields=new FormData(e.currentTarget);
+  const next={...f,name:String(fields.get('name')??'').trim(),effective_on:String(fields.get('effective_on')??''),notes:String(fields.get('notes')??'').trim()};
+  const source=String(fields.get('reason')??reason).trim();
+  setF(next);setReason(source);
+  if(Object.keys(familyFormErrors(next,source,today())).length){setAttempt(n=>n+1);return;}
+  setAttempt(0);void save(next,next.effective_on<today()?source:'');
+ }
  return <section className="panel note-block family-editor">
   <h2>{value.id?'Ficha de familia':'Nueva familia'}</h2>
-  <form onSubmit={submit}>
+  <form onSubmit={submit} noValidate>
+   <p>Completa el nombre, la fecha de vigencia y al menos un integrante. Padre, madre, hijos y observaciones son opcionales por separado.</p>
+   <div ref={errorSummary} tabIndex={-1} role="alert" className="notice error" hidden={!Object.keys(errors).length}>
+    <strong>Revisa estos datos para guardar la familia:</strong><ul>{Object.entries(errors).map(([field,message])=><li key={field}>{message}</li>)}</ul>
+   </div>
    <fieldset disabled={!editable||busy}>
     <div className="form-grid">
-     <label className="field"><span>Nombre de la familia</span><input required maxLength={160} value={f.name} onChange={e=>setF({...f,name:e.target.value})}/></label>
+     <label className="field"><span>Nombre de la familia</span><input name="name" aria-label="Nombre de la familia" required maxLength={160} aria-invalid={!!errors.name} aria-describedby={errors.name?errorId('name'):undefined} value={f.name} onChange={e=>setF({...f,name:e.target.value})}/>{errorFor('name')}</label>
      <label className="field"><span>Estado</span><select value={f.active?'active':'inactive'} onChange={e=>setF({...f,active:e.target.value==='active'})}>
       <option value="active">Activa</option><option value="inactive">Inactiva</option>
      </select></label>
-     <label className="field"><span>Vigente desde</span><input type="date" required max={today()} value={f.effective_on} onChange={e=>setF({...f,effective_on:e.target.value})}/></label>
-     {f.effective_on<today()&&<label className="field"><span>Fuente de la vigencia histórica</span><input value={reason} required maxLength={1000} onChange={e=>setReason(e.target.value)}/></label>}
+     <label className="field"><span>Vigente desde</span><input name="effective_on" aria-label="Vigente desde" type="date" required max={today()} aria-invalid={!!errors.effective_on} aria-describedby={errors.effective_on?errorId('effective_on'):undefined} value={f.effective_on} onInput={e=>setF({...f,effective_on:e.currentTarget.value})} onChange={e=>setF({...f,effective_on:e.target.value})}/>{errorFor('effective_on')}</label>
+     {f.effective_on&&f.effective_on<today()&&<label className="field"><span>Fuente de la vigencia histórica</span><input name="reason" aria-label="Fuente de la vigencia histórica" value={reason} required maxLength={1000} aria-invalid={!!errors.reason} aria-describedby={id+'-reason-hint'+(errors.reason?' '+errorId('reason'):'')} onChange={e=>setReason(e.target.value)}/><small id={id+'-reason-hint'}>Obligatoria si eliges una fecha anterior a hoy. Indica cómo confirmaste desde cuándo está vigente esta familia.</small>{errorFor('reason')}</label>}
      {(['father','mother'] as const).map(role=><PublisherSearch key={role} label={FAMILY_ROLES[role]}
       value={f.members.find(m=>m.role===role)?.publisher_id||''} options={parentOptions(role)}
       onChange={publisher_id=>setF({...f,members:[...f.members.filter(m=>m.role!==role),...(publisher_id?[{publisher_id,role}]:[])]})}/>)}
-     <label className="field span-two"><span>Observaciones</span><textarea maxLength={2000} value={f.notes} onChange={e=>setF({...f,notes:e.target.value})}/></label>
+     <label className="field span-two"><span>Observaciones</span><textarea name="notes" aria-label="Observaciones" maxLength={2000} aria-invalid={!!errors.notes} aria-describedby={errors.notes?errorId('notes'):undefined} value={f.notes} onChange={e=>setF({...f,notes:e.target.value})}/>{errorFor('notes')}</label>
     </div>
+    {errorFor('members')}
     {f.members.map((m,i)=><div className="list-toolbar" key={m.publisher_id}>
      <strong>{people.find(p=>p.id===m.publisher_id)?.alias||'Publicador registrado'}</strong>
      <select aria-label="Rol del integrante" value={m.role} onChange={e=>{
@@ -209,7 +230,7 @@ function FamilyEditor({value,people,busy,editable,cancel,save}:{
    </fieldset>
    <div className="dialog-actions">
     <button type="button" className="button" onClick={cancel}>{editable?'Cancelar':'Cerrar'}</button>
-    {editable&&<button className="button primary" disabled={busy||(!f.members.length&&(!f.id||f.active))}>{busy?'Guardando…':'Guardar familia'}</button>}
+    {editable&&<button type="submit" className="button primary" disabled={busy}>{busy?'Guardando…':'Guardar familia'}</button>}
    </div>
   </form>
  </section>;

@@ -6,6 +6,7 @@ import {proposeAlias} from './aliases.ts';
 import {type Row,DEFAULT_TYPES,PERMISSIONS,GUEST_PERMISSIONS,parseJSON,currentMonth,today,lastClosedMonth,serviceYear,serviceMonths,previousMonth,validateMonth,validateReport,valueAt,historyAt,typeVersion,HISTORY_CONCEPTS,inScope,can,canCorrectReport} from './domain.ts';
 import type {Prepared,Database} from './database.ts';
 import {planTimeline} from './timeline.ts';
+import {historicalInactivityProposals} from './inactivity.ts';
 export type Identity={userId:string,email:string,displayName:string,sessionCreatedAt?:string,authenticationMethod?:'password'|'oauth'};
 export function createService(db:Database,identity:Identity){
  const database=()=>db;
@@ -28,12 +29,19 @@ async function aliases(a:Row,input?:Row) {
 
 async function readFeature(a:Row,query:URLSearchParams) {
  const feature=query.get('view');
+ if(feature==='inactivity'){
+  const cutoff=query.get('month')||lastClosedMonth();
+  if(!validateMonth(cutoff)||cutoff>lastClosedMonth())throw new ApiError('Selecciona un mes hasta el anterior al actual.');
+  return state(a,'inactivity',serviceYear(cutoff),cutoff);
+ }
  if(feature==='status-reconciliation'){
   requirePermission(a,'states.reconcile');requirePermission(a,'groups.all');
-  const data=await state(a,'masters');
+  const cutoff=query.get('month')||lastClosedMonth();
+  if(!validateMonth(cutoff)||cutoff>lastClosedMonth())throw new ApiError('Selecciona un mes hasta el anterior al actual.');
+  const data=await state(a,'inactivity');
   const ids=data.publishers.map((p:Row)=>p.id);
   const plans=ids.length?await rows(`SELECT id,code,status,s21.status_plan(id) AS plan,(SELECT coalesce(jsonb_agg(jsonb_build_array(h.value,h.start_month,h.end_month,h.origin) ORDER BY h.start_month),'[]'::jsonb) FROM histories h WHERE h.publisher_id=publishers.id AND h.kind='status') AS signature FROM publishers WHERE id IN (${ids.map(()=>'?').join(',')})`,ids):[];
-  return {proposals:plans.filter(r=>r.plan&&!r.plan.blocked&&(r.plan.current_status!==r.plan.proposed_status||r.plan.warnings.length||(r.plan.transitions.length>0||r.signature.some((h:Row)=>h[3]==='automatic'))&&JSON.stringify(r.signature)!==JSON.stringify(r.plan.histories.map((h:Row)=>[h.value,h.start_month,h.end_month,h.origin])))).map(r=>({...r.plan,code:r.code,certainty:r.plan.warnings.length?'Revisión manual':'Evidencia confirmada'})),read_only:true};
+  return {proposals:plans.filter(r=>r.plan&&!r.plan.blocked&&(r.plan.current_status!==r.plan.proposed_status||r.plan.warnings.length||(r.plan.transitions.length>0||r.signature.some((h:Row)=>h[3]==='automatic'))&&JSON.stringify(r.signature)!==JSON.stringify(r.plan.histories.map((h:Row)=>[h.value,h.start_month,h.end_month,h.origin])))).map(r=>({...r.plan,code:r.code,certainty:r.plan.warnings.length?'Revisión manual':'Evidencia confirmada'})),historical_proposals:historicalInactivityProposals(data,cutoff),cutoff,read_only:true};
  }
  if(feature==='export-context'){
   requirePermission(a,'pdf.single');
@@ -98,13 +106,14 @@ async function actor(allowPasswordChange=false):Promise<Row>{
 }
 function requirePermission(a:Row,p:string){if(!can(a,p))throw new ApiError('Tu perfil no permite esta operación.',403);}
 function requireScope(a:Row,g:string|null){if(!inScope(a,g))throw new ApiError('Este grupo está fuera de tu ámbito autorizado.',403);}
-async function state(a:Row,view='full',year=serviceYear(lastClosedMonth())){
+async function state(a:Row,view='full',year=serviceYear(lastClosedMonth()),inactivityMonth=lastClosedMonth()){
  if(view==='inactivity')requirePermission(a,'inactivity.read');
  const full=view==='full',dashboard=view==='dashboard',users=full||view==='users'||view==='groups',masters=['masters','families','users','groups','types','catalogs','assignments','audit'].includes(view),review=!masters&&(full||view==='review'||view==='reports');
  const all=can(a,'groups.all'),g=a.groups as string[],marks=g.map(()=>'?').join(',')||'NULL';
  const currentGroup=`COALESCE((SELECT h.value FROM histories h WHERE h.publisher_id=publishers.id AND h.kind='group' AND h.start_month<=? AND COALESCE(h.end_month,'9999-12')>=? ORDER BY h.start_month DESC LIMIT 1),group_id)`;
  const pWhere=all?'':` WHERE ${currentGroup} IN (${marks}) OR id IN (SELECT publisher_id FROM reports WHERE group_id IN (${marks}))`;
- const pubArgs=all?[]:[currentMonth(),currentMonth(),...g,...g];
+ const scopeMonth=view==='inactivity'?inactivityMonth:currentMonth();
+ const pubArgs=all?[]:[scopeMonth,scopeMonth,...g,...g];
  const reportScope=all?'true':`group_id IN (${marks})`;
  const months=serviceMonths(year),scopeArgs=all?[]:g;
  const reportColumns=dashboard?'id,publisher_id,month,group_id,type_id,counts_hours,hours,courses,participation,state,quality,version,updated_at,comment':'*';
@@ -137,7 +146,7 @@ async function state(a:Row,view='full',year=serviceYear(lastClosedMonth())){
  for(const history of hs){const entries=historiesByPerson.get(history.publisher_id)||[];entries.push(history);historiesByPerson.set(history.publisher_id,entries);}
  for(const p of pubs){for(const concept of HISTORY_CONCEPTS)p[concept.field]=valueAt(p,concept.id,currentMonth(),historiesByPerson.get(p.id)||[]);Object.assign(p,publisherView(p));}
  if(view==='inactivity'&&!all){
-  const excluded=new Set(pubs.filter(p=>!inScope(a,valueAt(p,'group',lastClosedMonth(),hs))).map(p=>p.id));
+  const excluded=new Set(pubs.filter(p=>!inScope(a,valueAt(p,'group',inactivityMonth,hs))).map(p=>p.id));
   for(const collection of [pubs,reps,hs,is,requests])for(let i=collection.length-1;i>=0;i--)if(excluded.has(collection[i].publisher_id||collection[i].id))collection.splice(i,1);
  }
  if(!can(a,'expelled.read')){
@@ -395,6 +404,7 @@ async function importChunk(a:Row,b:Row){
    const matches=await rows('SELECT * FROM publishers WHERE id=? OR code=? OR legacy_code=?',[row.id,sourceCode,sourceCode]);
    if(matches.length>1)throw new ApiError('El identificador y el código de origen corresponden a personas distintas. Revisa la importación.',409);
    const existing=matches[0];if(existing)await publisherScope(a,existing);
+   if(existing){row.status=existing.status;row.historical_since=existing.historical_since;}
    row.alias=Object.hasOwn(row,'record_alias')?row.record_alias:existing?.alias||'';
    Object.assign(row,identityValues(row,existing));
    row.id=existing?.id||row.id;
@@ -403,7 +413,7 @@ async function importChunk(a:Row,b:Row){
    row.legacy_alias=existing?.legacy_alias||existing?.alias||row.legacy_alias||null;
   }
   if(b.entity==='reports'){if(!validateMonth(row.month)||row.month>lastClosedMonth()||!['draft','submitted','corrected'].includes(row.state))throw new ApiError('Solo puedes importar informes hasta el mes anterior al actual.');requireScope(a,row.group_id);row.updated_by=a.id;row.updated_at=now();}
-  if(b.entity==='histories'){if(!validateMonth(row.start_month)||row.end_month&&(!validateMonth(row.end_month)||row.end_month<row.start_month))throw new ApiError('Vigencia inválida.');row.created_by=a.id;}
+  if(b.entity==='histories'){if(!validateMonth(row.start_month)||row.end_month&&(!validateMonth(row.end_month)||row.end_month<row.start_month))throw new ApiError('Vigencia inválida.');if(row.kind==='status'&&await one("SELECT id FROM histories WHERE publisher_id=? AND kind='status' LIMIT 1",[row.publisher_id]))throw new ApiError('La importación no reemplaza vigencias de estado existentes. Revisa el antecedente por separado.');if(row.kind==='status'&&row.origin==='excel')row.unverified=1;row.created_by=a.id;}
   if(b.entity==='issues')row.state='pending';
   const updating=fields.filter(k=>k!=='id');qs.push(statement(`INSERT INTO ${b.entity}(${fields.join(',')}) VALUES(${fields.map(()=>'?').join(',')}) ON CONFLICT(${b.entity==='reports'?'publisher_id,month':b.entity==='publishers'?'id':'id'}) DO UPDATE SET ${updating.map(k=>`${k}=excluded.${k}`).join(',')}${b.entity==='issues'?'':',version='+b.entity+'.version+1'}`,fields.map(k=>row[k]??null)));
  }
