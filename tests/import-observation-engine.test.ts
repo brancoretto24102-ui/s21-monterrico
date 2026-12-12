@@ -35,6 +35,8 @@ await fixture('unknown',JSON.stringify({valid:true}));for(const m of months('209
 await apply('unknown');let p=await person('unknown'),histories=await hs('unknown');
 let overview=inactivityOverview({publishers:[p],histories,reports:await rows('select * from s21.reports where publisher_id=$1',['unknown'])},'2099-11')[0];
 assert.equal(p.status,'INACTIVO');assert.equal(overview.consecutive,27);assert.equal(overview.inactivity_since,null);assert.equal(overview.minimum_inactivity_months,22);assert.equal(histories.find(h=>h.value==='INACTIVO')?.unverified,1,'Six NO prove a lower bound when the initial active state is unknown');
+assert.equal(overview.proposed_inactivity_since,null,'An incorporated minimum is not still pending application');
+assert(!overview.warnings.some((w:string)=>w.includes('no está aplicada')));
 await report('unknown','2099-12','SI');await apply('unknown','2100-01-01');assert.equal((await person('unknown')).status,'ACTIVO');
 for(const m of months('2100-01',6))await report('unknown',m);await apply('unknown','2100-07-01');histories=await hs('unknown');assert.equal(histories.filter(h=>h.value==='INACTIVO').length,2);assert.equal(histories.find(h=>h.start_month==='2100-06')?.unverified,0,'A later SI establishes a confirmed new episode');
 for(const [id,state,quality] of [['draft','draft','[]'],['conflict','submitted','["duplicado_conflictivo"]'],['malformed','submitted','broken']]){

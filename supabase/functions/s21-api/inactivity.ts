@@ -65,13 +65,15 @@ export function inactivityOverview(data:Row,month=lastClosedMonth()){
    }
    if(candidate&&effective&&candidateExact&&candidate!==effective)warnings.push('La secuencia mensual y el antecedente registrado señalan fechas distintas; se conserva la decisión y se propone revisión.');
   }
-  if(candidate&&(status==='ACTIVO'||!effective))warnings.push('La evidencia mensual acredita el umbral de seis NO; la fecha propuesta no está aplicada al historial.');
+  // A recorded minimum that already covers the threshold is not an unapplied proposal.
+  const proposedCandidate=status==='INACTIVO'&&!effective&&observed&&candidate&&observed<=candidate?null:candidate;
+  if(proposedCandidate&&(status==='ACTIVO'||!effective))warnings.push('La evidencia mensual acredita el umbral de seis NO; la fecha propuesta no está aplicada al historial.');
   const statusCertain=!!anchor&&!observedStatus(anchor);
   return {publisher_id:p.id,code:p.code,version:p.version,alias:p.alias,group_id:valueAt(p,'group',month,hs),status,status_certain:statusCertain,
    last_participation:last,consecutive,sequence_known:rs.has(month),sequence_start:sequenceStart,pending,first_report:first,historical_since:p.historical_since,boundary_conflict:boundaryConflict,
    inactivity_since:effective,inactivity_months:effective?inclusiveMonths(effective,month):null,
    observed_inactive_since:observed,minimum_inactivity_months:!effective&&observed?inclusiveMonths(observed,month):null,
-   proposed_inactivity_since:candidate,proposal_exact:candidateExact,preserved_decision:decisionBoundary,certainty,source,warnings,
+   proposed_inactivity_since:proposedCandidate,proposal_exact:candidateExact,preserved_decision:decisionBoundary,certainty,source,warnings,
    last_reactivation:reactivated?.start_month||null,reason:anchor?.notes||automatic[0]?.notes||'',
    tone:status==='INACTIVO'?'inactive':consecutive>=5?'pending':consecutive>=3||pending.length||warnings.length?'draft':'sent'};
  }).sort((a:Row,b:Row)=>(b.status==='ACTIVO'&&b.consecutive===5?1:0)-(a.status==='ACTIVO'&&a.consecutive===5?1:0)||b.consecutive-a.consecutive||String(a.alias).localeCompare(String(b.alias),'es'));
