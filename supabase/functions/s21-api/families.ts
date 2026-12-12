@@ -147,7 +147,8 @@ export function familyService({rows,statement,batch,audit}:Dependencies) {
       VALUES(?,?,?,?,?::date,?,?)`,[after.id,after.name,after.notes,after.active,effective_on,a.id,a.id]));
    }
    for (const m of after.members) changes.push(statement('INSERT INTO family_members(family_id,publisher_id,role,active) VALUES(?,?,?,?)',[after.id,m.publisher_id,m.role,after.active]));
-   changes.push(statement('INSERT INTO family_revisions(family_id,version,effective_on,recorded_by,snapshot,reason) VALUES(?,?,?::date,?,?::jsonb,?)',[after.id,after.version,effective_on,a.id,JSON.stringify(after),why]));
+   // Bind serialized JSON as text: postgres.js otherwise JSON-encodes the string again.
+   changes.push(statement('INSERT INTO family_revisions(family_id,version,effective_on,recorded_by,snapshot,reason) VALUES(?,?,?::date,?,?::text::jsonb,?)',[after.id,after.version,effective_on,a.id,JSON.stringify(after),why]));
    // Keep names and memberships in the dedicated history and out of general audit.
    changes.push(audit(a,before?'Actualizar familia':'Crear familia','families',after.id,null,{version:after.version,active:after.active}));
   };
