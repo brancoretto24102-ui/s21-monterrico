@@ -7,9 +7,14 @@ for(const key of ['window','document','HTMLElement','HTMLInputElement','HTMLText
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const {createElement:h,act}=await import('react');
 const {createRoot}=await import('react-dom/client');
-const vite=await createServer({server:{middlewareMode:true},appType:'custom'});
+globalThis.__familyDateApi=async()=>{throw Error('Unexpected family API request');};
+const vite=await createServer({server:{middlewareMode:true},appType:'custom',plugins:[{
+ name:'family-date-api-fixture',enforce:'pre',
+ resolveId(id,importer){if(id==='./api'&&importer?.endsWith('/src/families.tsx'))return '\0family-date-api';},
+ load(id){if(id==='\0family-date-api')return 'export const apiRequest=(...args)=>globalThis.__familyDateApi(...args);';}
+}]});
 try{
- const {FamilyEditor}=await vite.ssrLoadModule('/src/families.tsx');
+ const {FamilyEditor,default:FamiliesPanel}=await vite.ssrLoadModule('/src/families.tsx');
  const {today}=await vite.ssrLoadModule('/lib/domain.ts');
  const date=today(),historical='2024-01-01';
  const root=createRoot(document.getElementById('root'));
@@ -50,6 +55,35 @@ try{
  document.querySelector('[name="name"]').value='Nombre autocompletado';
  await submit();assert.equal(saves.length,1);assert.equal(saves[0].f.name,'Nombre autocompletado');
  await render({}, {busy:true});await submit();assert.equal(saves.length,0);
+ // Exercise the real panel entry points: the editor alone never replaced the saved date.
+ let savedFamily={id:'11111111-1111-4111-8111-111111111111',name:'Familia histórica sintética',notes:'',active:true,effective_on:historical,version:1,members};
+ const requests=[];
+ globalThis.__familyDateApi=async(path,body)=>{
+  if(path==='state?view=families')return {families:[structuredClone(savedFamily)],restricted_members:[]};
+  assert.equal(path,'mutate');assert.equal(body.action,'family-save');requests.push(structuredClone(body.data));
+  savedFamily={...body.data,version:savedFamily.version+1};return {id:savedFamily.id,version:savedFamily.version};
+ };
+ const actor={permissions:['groups.all','families.read','families.write'],groups:[]};
+ const data={actor,publishers:people.map(p=>({...p,group_id:'G1'})),groups:[{id:'G1',name:'Grupo sintético'}]};
+ async function panel(extra={},readOnly=false){
+  await act(async()=>root.render(h(FamiliesPanel,{key:++key,data:readOnly?{...data,actor:{...actor,permissions:['groups.all','families.read']}}:data,notify:()=>{},...extra})));
+ }
+ async function click(text){const button=[...document.querySelectorAll('button')].find(b=>b.textContent===text);assert(button,text);await act(async()=>button.click());}
+ const effective=()=>document.querySelector('[name="effective_on"]');
+ await panel();await click('Consultar / editar');assert.equal(effective().value,historical,'Opening a saved family must retain its recorded date');
+ await input('reason','Antecedente sintético conservado');await click('Guardar familia');
+ assert.equal(requests.length,1);assert.equal(requests[0].effective_on,historical,'Saving an existing family does not silently date it today');
+ await click('Consultar / editar');assert.equal(effective().value,historical,'The recorded date survives save, list reload and reopen');await click('Cancelar');
+ await click('Nueva familia');assert.equal(effective().value,date,'Today is the default only for a new family');await click('Cancelar');
+ await panel({publisherId:'synthetic-father'});await click('Gestionar vínculo');assert.equal(effective().value,historical,'Publisher-linked management also retains the date');await click('Cancelar');
+ await panel({publisherId:'synthetic-child'});
+ const selects=[...document.querySelectorAll('select')];
+ await act(async()=>{selects[0].value=savedFamily.id;selects[0].dispatchEvent(new dom.window.Event('change',{bubbles:true}));});
+ await act(async()=>{selects[1].value='daughter';selects[1].dispatchEvent(new dom.window.Event('change',{bubbles:true}));});
+ await click('Vincular');assert.equal(effective().value,historical,'Adding a member does not silently replace the family date');await click('Cancelar');
+ await panel({},true);await click('Consultar');assert.equal(effective().value,historical,'Read-only consultation displays the stored date');assert(effective().matches(':disabled'));
+ assert.equal(requests.length,1,'Opening and cancelling forms never writes a revision');
  await act(async()=>root.unmount());
- console.log('PASS: family form save, optional roles, named errors, date input/history source, correction and retry, autofill, member roles and busy guard.');
+ delete globalThis.__familyDateApi;
+ console.log('PASS: family form save, optional roles, named errors, date input/history source, correction and retry, autofill, member roles, busy guard, saved-date preservation on all panel entry points, save/reopen and new-family defaults.');
 }finally{await vite.close();dom.window.close();}
