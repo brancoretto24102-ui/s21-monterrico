@@ -25,7 +25,7 @@ Las importaciones rechazan el mes actual desde la previsualización y la API. La
 
 ## Cambio técnico del motor
 
-`20261212055129_s21_protect_reviewed_inactivity.sql` cambia solo `s21.status_plan`. Un SI coincidente con una decisión manual o revisada ya no elimina el anclaje: mantiene el estado y genera una advertencia, que el reconciliador registra para revisión. Un SI posterior sí reactiva desde su mes. Las observaciones Excel no revisadas mantienen la reversibilidad existente.
+`20261212061921_s21_protect_reviewed_inactivity.sql` cambia solo `s21.status_plan`. Un SI coincidente con una decisión manual o revisada ya no elimina el anclaje: mantiene el estado y genera una advertencia, que el reconciliador registra para revisión. Un SI posterior sí reactiva desde su mes. Las observaciones Excel no revisadas mantienen la reversibilidad existente.
 
 La instalación compara huellas de publicadores, informes, vigencias, checkpoints e incidencias antes y después. No ejecuta reconciliación ni retrocede fechas. Mantiene `SECURITY INVOKER`, el esquema privado y la revocación de ejecución pública. No modifica S-13 ni agrega tareas programadas.
 
