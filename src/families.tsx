@@ -61,7 +61,7 @@ export default function FamiliesPanel({data,notify,publisherId,onClose,onDirtyCh
  }
  function edit(f:Family) {
   setHistory(null);
-  setEditing({...f,effective_on:today()});
+  setEditing({...f});
  }
  function membersIn(f:Family,role?:FamilyRole) {
   return f.members.filter(m=>!role||m.role===role)
@@ -121,7 +121,7 @@ export default function FamiliesPanel({data,notify,publisherId,onClose,onDirtyCh
       <td>{f.members.filter(m=>m.role==='son'||m.role==='daughter').map(m=>people.get(m.publisher_id)?.alias).filter(Boolean).sort(collator.compare).join(', ')||'—'}</td>
       <td>{[...new Set(f.members.map(m=>groups.get(people.get(m.publisher_id)?.group_id))).values()].filter(Boolean).join(', ')||'—'}</td>
       <td>{f.active?'Activa':'Inactiva'}</td><td>
-       <button className="button small" onClick={()=>{setEditing({...f,effective_on:today()});setHistory(null);}}>{editable?'Consultar / editar':'Consultar'}</button>
+       <button className="button small" onClick={()=>edit(f)}>{editable?'Consultar / editar':'Consultar'}</button>
        {showHistory&&<button className="button small" onClick={()=>void openHistory(f)}>Historial</button>}
       </td>
      </tr>)}</tbody>
