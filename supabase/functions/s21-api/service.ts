@@ -333,7 +333,7 @@ async function mutation(a:Row,b:Row){
    const signature=(await one('SELECT s21.status_evidence_signature(?) AS signature',[p.id]))!.signature;
    if(signature!==details.source_signature)throw new ApiError('Los informes o las vigencias cambiaron. Actualiza la revisión.',409);
    await statement('SELECT s21.queue_status_evaluation(?)',[p.id]).run();
-   await statement("UPDATE s21.status_engine_checkpoints SET reviewed_anchors=jsonb_set(reviewed_anchors,ARRAY[?]::text[],?::jsonb,true),dirty=true WHERE publisher_id=?",[details.anchor_id,json({valid:b.confirm,reviewed_by:a.id,at:now(),reason:b.reason,issue_id:issue.id}),p.id]).run();
+   await statement("UPDATE s21.status_engine_checkpoints SET reviewed_anchors=jsonb_set(reviewed_anchors,ARRAY[?]::text[],?::text::jsonb,true),dirty=true WHERE publisher_id=?",[details.anchor_id,json({valid:b.confirm,reviewed_by:a.id,at:now(),reason:b.reason,issue_id:issue.id}),p.id]).run();
    await statement("SELECT set_config('s21.actor',?,true)",[a.id]).run();
    await statement('SELECT s21.reconcile_status(?)',[p.id]).run();
   }else if(issue.kind==='preaching_classification'){
